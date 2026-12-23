@@ -1198,7 +1198,8 @@ const plName = n => { const p = Object.values(S.P).find(q => q.n === n); return 
 let ui = { v: 'home', back: 'home', div: null, ltab: 'tbl', shots: [], sel: null, sdiv: 'P', sq: 'team', tab: 'find', so: 'grp', mtab: 'live', tr: { q: '', role: '', div: '', max: '', free: '', minr: '', minba: '', minw: '', maxwa: '', sort: 'ovr' }, tid: null, ttab: 'ov', tso: 'ovr', n: 40, saved: '' };
 
 /* ---------- saving: this browser at once, the person's own cloud store shortly after ---------- */
-const KEY = 'three-counties-cricket-v7-real'; let cloud = null, cT = 0, cBusy = false, cAgain = false;
+const KEY = 'three-counties-cricket-save';
+const OLD_KEYS = ['three-counties-cricket-v7-real', 'three-counties-cricket-v6-real', 'three-counties-cricket-v5-real', 'three-counties-cricket-v4-real', 'three-counties-cricket-v3-real']; let cloud = null, cT = 0, cBusy = false, cAgain = false;
 function save(big) {
   if (!S) return; S.ts = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(S)); ui.saved = 'Saved'; } catch (e) { ui.saved = cloud ? 'Saved to cloud' : 'Not saved: browser storage is off'; }
   if (cloud) { clearTimeout(cT); cT = setTimeout(push, big ? 1500 : 15000); }
@@ -1217,7 +1218,7 @@ async function connect() {
     else if (S) save(true);
   } catch (e) { console.warn('cloud', e && e.code); }
 }
-function opened() { fixBids(); if (widen()) save(true); } /* older saves are brought up to date here */
+function opened() { if (!S.rum) S.rum = []; if (!S.retQ) S.retQ = []; if (typeof recs === 'function') recs(); fixBids(); if (widen()) save(true); } /* older saves are brought up to date here */
 let tT; function toast(m) { $('#toast').textContent = m; clearTimeout(tT); tT = setTimeout(() => $('#toast').textContent = '', 3800); }
 let askFn = null;
 function ask(h, b, yes, fn) { askFn = fn; modal(`<div class="col"><h2>${esc(h)}</h2><p>${esc(b)}</p><div class="row"><button class="go" data-a="askYes">${esc(yes)}</button><button data-a="close">Cancel</button></div></div>`); }
@@ -1269,7 +1270,7 @@ function startV() {
   const s = demo.find(t => t.id === ui.sel), D = DIV[s.d];
   return `<div class="st" style="--c1:${s.c[0]}"><div class="ph" style="padding:clamp(20px,4vw,44px)">${badge(s, 92)}<div class="sp"><h1>Three counties cricket manager</h1><p style="margin-top:10px;max-width:58ch">${demo.length} teams across Lincolnshire, Northamptonshire and Nottinghamshire. Pick your club, build a squad and win on Saturdays.</p></div></div>
 <div class="g"><div class="s8 col">${divTabs('sdiv', ui.sdiv, DIVS.filter(d => PLAY.includes(d.id)))}<div class="teams">${demo.filter(t => t.d === ui.sdiv).map(t => `<button data-a="sel" data-v="${t.id}" aria-pressed="${t.id === ui.sel}">${badge(t, 34)}<span>${esc(t.n)}</span></button>`).join('')}</div></div>
-<div class="s4">${pan(esc(s.n), `<p>${D.n}, ${D.ov} overs a side. ${D.l ? `${['', 'Second', 'Third', 'Fourth', 'Fifth'][D.l]} tier in ${CO[D.co]}` : `The top flight in ${CO[D.co]}`}.${s.xi > 1 && D.l === 1 ? ' Second teams can\'t go up to the top flight.' : ''}</p><p class="dim">All three counties are played in full whichever club you pick, so you can scout, buy, sell and loan across them.</p><div class="kv2"><span class="dim">Starting budget</span><b>${gbp(D.q.bud)}+</b><span class="dim">Sponsorship a season</span><b>${gbp(D.q.spon)}</b><span class="dim">Average player</span><b>${D.q.m}</b></div><label for="mgr">Your name<input id="mgr" maxlength="40" value="${esc(ui.mgr || '')}" autocomplete="off"></label><button class="go" data-a="begin">Take charge</button>${S ? '<button data-a="backgame">Back to current game</button>' : ''}`)}</div></div>
+<div class="s4">${pan(esc(s.n), `<p>${D.n}, ${D.ov} overs a side. ${D.l ? `${['', 'Second', 'Third', 'Fourth', 'Fifth'][D.l]} tier in ${CO[D.co]}` : `The top flight in ${CO[D.co]}`}.${s.xi > 1 && D.l === 1 ? ' Second teams can\'t go up to the top flight.' : ''}</p><p class="dim">All three counties are played in full whichever club you pick, so you can scout, buy, sell and loan across them.</p><div class="kv2"><span class="dim">Starting budget</span><b>${gbp(D.q.bud)}+</b><span class="dim">Sponsorship a season</span><b>${gbp(D.q.spon)}</b><span class="dim">Average player</span><b>${D.q.m}</b></div><label for="mgr">Your name<input id="mgr" maxlength="40" value="${esc(ui.mgr || '')}" autocomplete="off"></label><button class="go" data-a="begin">Take charge</button><label style="display:flex;align-items:center;justify-content:center;cursor:pointer;border:1px solid var(--line);background:var(--pan2);border-radius:6px;padding:8px 14px;min-height:40px;color:var(--ink);font-weight:650">Load save (.json)<input id="impfile" type="file" accept=".json" style="display:none"></label>${S ? '<button data-a="backgame">Back to current game</button>' : ''}`)}</div></div>
 <p class="fine">Unofficial fan game, not connected to the league, the ECB or any club. Divisions follow the 2027 listing on Play-Cricket. Players, ratings, colours and money are invented, apart from any players you add yourself.</p></div>`;
 }
 
@@ -1682,7 +1683,16 @@ document.addEventListener('change', e => {
 });
 document.addEventListener('input', e => { if (e.target.id === 'mgr') ui.mgr = e.target.value; const q = e.target.dataset.r; if (q) $('#o_' + e.target.id).textContent = q === 'p' ? e.target.value + '%' : gbp(+e.target.value); const i = e.target.dataset.i; if (i === 'lsp') { ui.ls.p = +e.target.value; $('#ls_w').textContent = priceWord(ui.ls.p, value(P(ui.lsid))); } else if (i === 'shp') { ui.shop.p = +e.target.value; $('#sh_w').textContent = priceWord(ui.shop.p, value(P(ui.sp))); } else if (i) { ui.tr[i] = e.target.value; ui.n = 40; $('#trl').innerHTML = transRows(); } });
 
-try { const g = localStorage.getItem(KEY); if (g) { S = JSON.parse(g); opened(); ui.v = 'home'; } } catch (e) { }
+try {
+  let g = localStorage.getItem(KEY), migrated = false;
+  if (!g) {
+    for (const k of OLD_KEYS) {
+      const old = localStorage.getItem(k);
+      if (old) { g = old; migrated = true; break; }
+    }
+  }
+  if (g) { S = JSON.parse(g); opened(); ui.v = 'home'; if (migrated) save(true); }
+} catch (e) { }
 render(); connect();
 }
 
