@@ -521,7 +521,24 @@ function widen() {
   indexSquads(); const ps = Object.values(S.P).filter(p => p.t && nw.includes(S.T[p.t].div)), fresh = () => ps.forEach(p => { p.fi = 92; p.in = 0; });
   for (const e of S.cal.slice(0, S.ix)) if (e.k === 'L') { for (const d of nw) for (const m of S.fx[d][e.r]) if (!m.res) simMatch({ m, k: 'L', d }); fresh(); } SQ = null; return true;
 }
-function join(p, tid) { p.t = tid; p.ls = 0; delete p.sx; if (tid && S.T[tid]) { if (!p.homeCo) p.homeCo = DIV[S.T[tid].div].co; if (!p.ctExp || p.ctExp < S.yr) p.ctExp = S.yr + 1; } }
+
+function recTeam(p, tid) {
+  if (!p || !tid || !S.T[tid]) return;
+  const n = S.T[tid].n;
+  p.teams = p.teams || [];
+  if (!p.teams.includes(n)) p.teams.push(n);
+}
+function recTx(p, fromTid, toTid, k, feePaid) {
+  if (!p) return;
+  p.tx = p.tx || [];
+  const d = S.cal && S.cal[S.ix] ? S.cal[S.ix].d : '';
+  const fromN = fromTid && S.T[fromTid] ? S.T[fromTid].n : 'Free agency';
+  const toN = toTid && S.T[toTid] ? S.T[toTid].n : 'Released';
+  p.tx.unshift({ yr: S.yr, d, from: fromN, to: toN, k: k || 'Permanent', fee: feePaid || 0 });
+  recTeam(p, toTid);
+}
+
+function join(p, tid) { p.t = tid; p.ls = 0; delete p.sx; if (tid && S.T[tid]) { recTeam(p, tid); if (!p.homeCo) p.homeCo = DIV[S.T[tid].div].co; if (!p.ctExp || p.ctExp < S.yr) p.ctExp = S.yr + 1; } }
 const squad = tid => { const o = []; for (const k in S.P) if (S.P[k].t === tid) o.push(S.P[k]); return o; };
 let SQ = null; /* squad index used while many matches are simulated */
 const squadOf = tid => SQ ? SQ[tid] : squad(tid);
@@ -820,21 +837,21 @@ function applyMatch(x, M) {
   for (const I of M.inn) {
     for (const id in I.sc) {
       const c = I.sc[id], p = S.P[id]; if (!p) continue; const s = statOf(p, I.bt);
-      const ck = k === 'L' ? d : k; const cs = (p.stC = p.stC || {})[ck] || (p.stC[ck] = {});
-      for (const t of [s, cs]) { t.i = (t.i || 0) + 1; t.r = (t.r || 0) + c.r; t.b = (t.b || 0) + c.b; if (!c.o) t.no = (t.no || 0) + 1; if (c.r >= 100) t.c = (t.c || 0) + 1; else if (c.r >= 50) t.f = (t.f || 0) + 1; if (c.r > (t.hs || 0) || (c.r === (t.hs || 0) && !c.o)) { t.hs = c.r; t.hn = c.o ? 0 : 1; } }
+      const ck = k === 'L' ? d : k; const cs = (p.stC = p.stC || {})[ck] || (p.stC[ck] = {}); const caC = (p.stCA = p.stCA || {})[ck] || (p.stCA[ck] = {}); const caT = p.caT || (p.caT = {});
+      for (const t of [s, cs, caC, caT]) { t.i = (t.i || 0) + 1; t.r = (t.r || 0) + c.r; t.b = (t.b || 0) + c.b; if (!c.o) t.no = (t.no || 0) + 1; if (c.r >= 100) t.c = (t.c || 0) + 1; else if (c.r >= 50) t.f = (t.f || 0) + 1; if (c.r > (t.hs || 0) || (c.r === (t.hs || 0) && !c.o)) { t.hs = c.r; t.hn = c.o ? 0 : 1; } }
       p.ca[1] += c.r; if (p.r !== 'BWL') p.fo = clamp(p.fo * .8 + clamp((c.r - 24) / 8, -2.2, 5), -10, 10);
-      if (c.o && (c.o[0] === 'c' || c.o[0] === 's') && S.P[c.o[2]]) { const q = statOf(S.P[c.o[2]], I.bl); q.ct = (q.ct || 0) + 1; const qcs = (S.P[c.o[2]].stC = S.P[c.o[2]].stC || {})[ck] || (S.P[c.o[2]].stC[ck] = {}); qcs.ct = (qcs.ct || 0) + 1; }
+      if (c.o && (c.o[0] === 'c' || c.o[0] === 's') && S.P[c.o[2]]) { const q = statOf(S.P[c.o[2]], I.bl); q.ct = (q.ct || 0) + 1; const qp = S.P[c.o[2]]; const qcs = (qp.stC = qp.stC || {})[ck] || (qp.stC[ck] = {}); const qcaC = (qp.stCA = qp.stCA || {})[ck] || (qp.stCA[ck] = {}); const qcaT = qp.caT || (qp.caT = {}); qcs.ct = (qcs.ct || 0) + 1; qcaC.ct = (qcaC.ct || 0) + 1; qcaT.ct = (qcaT.ct || 0) + 1; }
     }
     for (const id in I.bw) {
       const c = I.bw[id], p = S.P[id]; if (!p) continue; const s = statOf(p, I.bl);
-      const ck = k === 'L' ? d : k; const cs = (p.stC = p.stC || {})[ck] || (p.stC[ck] = {});
-      for (const t of [s, cs]) { t.o = (t.o || 0) + c.b; t.rc = (t.rc || 0) + c.r; t.w = (t.w || 0) + c.w; if (c.w >= 5) t.v = (t.v || 0) + 1; if (c.w > (t.bw || 0) || (c.w === (t.bw || 0) && c.r < (t.br ?? 999))) { t.bw = c.w; t.br = c.r; } }
+      const ck = k === 'L' ? d : k; const cs = (p.stC = p.stC || {})[ck] || (p.stC[ck] = {}); const caC = (p.stCA = p.stCA || {})[ck] || (p.stCA[ck] = {}); const caT = p.caT || (p.caT = {});
+      for (const t of [s, cs, caC, caT]) { t.o = (t.o || 0) + c.b; t.rc = (t.rc || 0) + c.r; t.w = (t.w || 0) + c.w; if (c.w >= 5) t.v = (t.v || 0) + 1; if (c.w > (t.bw || 0) || (c.w === (t.bw || 0) && c.r < (t.br ?? 999))) { t.bw = c.w; t.br = c.r; } }
       p.ca[2] += c.w; if (p.r !== 'BAT') p.fo = clamp(p.fo * .8 + clamp((c.w - 1.4) * 1.5 + (4.4 - c.r / Math.max(1, c.b) * 6) * .5, -2.2, 5), -10, 10);
       p.fi -= c.b / 6 * (isSpin(p.bt) ? 1.3 : 2.5) * (1.5 - p.s / 130);
     }
   }
   for (const t of [m.h, m.a]) for (const id of M.xi[t]) {
-    const p = S.P[id]; if (!p) continue; const sm = statOf(p, t); sm.m = (sm.m || 0) + 1; const ck = k === 'L' ? d : k; const cm = (p.stC = p.stC || {})[ck] || (p.stC[ck] = {}); cm.m = (cm.m || 0) + 1; if (p.t === S.me && t !== S.me && p.a < 25) train(p, .3, 2); p.ca[0]++; p.fi = clamp(p.fi - 7 * (1.5 - p.s / 130) * (M.ov / 50), 5, 100); p.pl = 1;
+    const p = S.P[id]; if (!p) continue; const sm = statOf(p, t); sm.m = (sm.m || 0) + 1; const ck = k === 'L' ? d : k; const cm = (p.stC = p.stC || {})[ck] || (p.stC[ck] = {}); cm.m = (cm.m || 0) + 1; const cam = (p.stCA = p.stCA || {})[ck] || (p.stCA[ck] = {}); cam.m = (cam.m || 0) + 1; const caTm = p.caT || (p.caT = {}); caTm.m = (caTm.m || 0) + 1; recTeam(p, t); if (p.t === S.me && t !== S.me && p.a < 25) train(p, .3, 2); p.ca[0]++; p.fi = clamp(p.fi - 7 * (1.5 - p.s / 130) * (M.ov / 50), 5, 100); p.pl = 1;
     if (p.in <= 0 && rnd() < .008 + (70 - Math.min(70, p.fi)) * .0009 + Math.max(0, p.a - 33) * .0008) { p.in = pick([1, 1, 2, 2, 3, 4, 6]); if (t === S.me) news(`${p.n} is out for ${p.in} week${p.in > 1 ? 's' : ''} with ${pick(['a side strain', 'a tweaked hamstring', 'a jarred finger', 'a sore back', 'a calf strain'])}.`); }
   }
   for (const t of [m.h, m.a]) for (const id of M.xi[t]) {
@@ -932,15 +949,17 @@ function week() {
   }
   fixBids(); aiBids(); aiTransfers(); if (windowOpen()) {
     listOthers(.02);
-    const fas = Object.values(S.P).filter(p => p.t == null && p.relYr && !p.os).sort((a, b) => ovr(b) - ovr(a));
-    if (fas.length && rnd() < 0.45) {
-      const fp = pick(fas.slice(0, Math.min(8, fas.length)));
-      const suitors = Object.values(S.T).filter(t => t.id !== S.me && squad(t.id).length < 22 && (!fp.homeCo || DIV[t.div].co === fp.homeCo || rnd() < 0.25));
-      if (suitors.length) {
-        const dst = pick(suitors);
-        join(fp, dst.id); delete fp.relYr; fp.ctExp = S.yr + 1;
-        addRumour(`${dst.n} snap up free agent ${fp.n} ahead of rival interest.`, 'done');
-      }
+    const fas = Object.values(S.P).filter(p => p.t == null && !p.os).sort((a, b) => ovr(b) - ovr(a));
+    const maxSign = Math.min(5, Math.max(0, fas.length - 12));
+    for (let si = 0; si < maxSign; si++) {
+      const fp = fas[si];
+      const suitors = Object.values(S.T).filter(t => t.id !== S.me && squad(t.id).length < 22 && (!fp.homeCo || DIV[t.div].co === fp.homeCo || rnd() < 0.4));
+      if (!suitors.length) continue;
+      suitors.sort((a, b) => Math.abs(DIV[a.div].q.m - ovr(fp)) - Math.abs(DIV[b.div].q.m - ovr(fp)));
+      const dst = suitors[0];
+      recTx(fp, null, dst.id, 'Free signing', 0);
+      join(fp, dst.id); delete fp.relYr; fp.ctExp = S.yr + 1;
+      addRumour(`${dst.n} snap up free agent ${fp.n}.`, 'done');
     }
     for (const k in S.P) { const p = S.P[k]; if (p.mso && p.t && p.mv !== S.yr && rnd() < .012) resale(p); }
   } S.bids = S.bids.filter(b => S.P[b.p] && S.P[b.p].t === S.me && b.till > S.ix && (b.k === '3' || windowOpen()));
@@ -1029,8 +1048,8 @@ function seal() {
   const N = S.neg, p = S.P[N.p], from = N.from, T = N.t || { f: 0 }, bad = buyCheck(p, N.k); if (bad) { N.st = 'dead'; say2(N, 0, bad); return 'no'; }
   money(S.me, -T.f - (N.pt ? N.pt.sg : 0), (N.k === 'P' ? 'Signed ' : 'Loan: ') + p.n); if (from) S.T[from].bal += T.f;
   p.tr = 'auto'; p.jg = p.sg = 0; p.hap = 72; p.ll = 0;
-  if (N.k === 'P') { join(p, S.me); p.ctExp = S.yr + (p.a >= 35 ? 1 : 2); delete p.relYr; p.mv = S.yr; delete p.mso; p.ex = N.pt.ex; p.prom = N.pt.pm; delete p.sell; if (T.so) p.sell = { t: from, pc: T.so }; if (T.pr) (S.owe = S.owe || []).push({ t: from, a: T.pr, n: p.n }); if (!preseason()) S.tin++; news(`${p.n} joins from ${from ? S.T[from].n : 'free agency'}${T.f ? ' for ' + gb(T.f) : ''}.`); }
-  else { p.ln = { o: from, k: N.k, g: N.k === '3' ? 3 : 0, sh: T.sh, op: T.opt ? N.op : 0 }; p.t = S.me; p.ls = 0; news(`${p.n} arrives on a ${KIND[N.k].toLowerCase()} from ${S.T[from].n}.`); }
+  if (N.k === 'P') { recTx(p, from, S.me, from ? 'Permanent' : 'Free signing', T.f); join(p, S.me); p.ctExp = S.yr + (p.a >= 35 ? 1 : 2); delete p.relYr; p.mv = S.yr; delete p.mso; p.ex = N.pt.ex; p.prom = N.pt.pm; delete p.sell; if (T.so) p.sell = { t: from, pc: T.so }; if (T.pr) (S.owe = S.owe || []).push({ t: from, a: T.pr, n: p.n }); if (!preseason()) S.tin++; news(`${p.n} joins from ${from ? S.T[from].n : 'free agency'}${T.f ? ' for ' + gb(T.f) : ''}.`); }
+  else { recTx(p, from, S.me, KIND[N.k], T.f); p.ln = { o: from, k: N.k, g: N.k === '3' ? 3 : 0, sh: T.sh, op: T.opt ? N.op : 0 }; p.t = S.me; p.ls = 0; news(`${p.n} arrives on a ${KIND[N.k].toLowerCase()} from ${S.T[from].n}.`); }
   N.st = 'done'; say2(N, 0, N.k === 'P' ? `${p.n} has signed.` : `${p.n} is yours ${N.k === 'S' ? 'until the end of the season' : 'for three games'}.`); return 'yes';
 }
 function buyOption(id) { const p = S.P[id], a = p.ln.op; if (a > S.T[S.me].bal) return 'You can\'t afford it.'; if (!windowOpen()) return 'The window has closed.'; if (!inLeft()) return 'You have used both in-season transfers.'; const from = p.ln.o; money(S.me, -a, 'Signed ' + p.n); S.T[from].bal += a; delete p.ln; p.mv = S.yr; p.prom = 'reg'; if (!preseason()) S.tin++; news(`${p.n} joins permanently from ${S.T[from].n} for ${gb(a)}.`); return ''; }
@@ -1168,7 +1187,7 @@ function aiTransfers() {
     buyer.bal -= feePaid; seller.bal += feePaid;
     SQ[seller.id].splice(SQ[seller.id].indexOf(p), 1);
     SQ[buyer.id].push(p);
-    join(p, buyer.id); p.mv = S.yr;
+    recTx(p, seller.id, buyer.id, 'Permanent', feePaid); join(p, buyer.id); p.mv = S.yr;
     p.favC = (p.favC || []); if (!p.favC.includes(buyer.club)) p.favC.unshift(buyer.club);
     if (riv) { p.disC = (p.disC || []); if (!p.disC.includes(seller.club)) p.disC.unshift(seller.club); }
     const msg = `${riv ? 'RIVAL SWITCH: ' : ''}${p.n} moves from ${seller.n} to ${buyer.n} for ${gb(feePaid)}.`;
@@ -1225,14 +1244,14 @@ function dealOut(id) {
   S.bids = S.bids.filter(x => x.p !== p.id); dropXI(p.id); t.bal -= o.f; let a = o.f;
   if (b.k === 'P') {
     if (p.sell) { const cut = Math.round(a * p.sell.pc / 100); a -= cut; news(`${gb(cut)} of the fee goes to ${S.T[p.sell.t].n} under the sell-on clause.`); delete p.sell; }
-    join(p, b.t); p.ll = 0; for (const k of ['ex', 'prom', 'ap', 'lk', 'hap']) delete p[k]; p.mv = S.yr; if (o.so) p.mso = o.so; if (o.pr) (S.due = S.due || []).push({ t: b.t, a: o.pr, n: p.n });
-  } else { p.ln = { o: S.me, k: b.k, g: b.k === '3' ? 3 : 0, sh: o.sh, op: o.opt ? b.op : 0, rc: o.rc, s0: [p.st.m || 0, p.st.r || 0, p.st.w || 0], b0: ovr(p) }; p.t = b.t; p.ls = p.ll = 0; delete p.sx; }
+    recTx(p, S.me, b.t, 'Permanent', o.f); join(p, b.t); p.ll = 0; for (const k of ['ex', 'prom', 'ap', 'lk', 'hap']) delete p[k]; p.mv = S.yr; if (o.so) p.mso = o.so; if (o.pr) (S.due = S.due || []).push({ t: b.t, a: o.pr, n: p.n });
+  } else { recTx(p, S.me, b.t, KIND[b.k], o.f); p.ln = { o: S.me, k: b.k, g: b.k === '3' ? 3 : 0, sh: o.sh, op: o.opt ? b.op : 0, rc: o.rc, s0: [p.st.m || 0, p.st.r || 0, p.st.w || 0], b0: ovr(p) }; p.t = b.t; p.ls = p.ll = 0; delete p.sx; }
   money(S.me, a, (b.k === 'P' ? 'Sold ' : 'Loaned out ') + p.n); if (pay) money(S.me, -pay, 'Leaving payment, ' + p.n);
   news(`${p.n} ${b.k === 'P' ? 'leaves for' : `goes on a ${KIND[b.k].toLowerCase()} to`} ${t.n}${o.f ? ' for ' + gb(o.f) : ''}.`); return 'yes';
 }
 function recall(id) { const p = S.P[id]; if (!p.ln || p.ln.o !== S.me) return 'He is not out on loan.'; if (!p.ln.rc) return 'There is no recall clause in this loan.'; if (squad(S.me).length >= 24) return 'Your squad is full.'; goHome(p, 'You called him back.'); return ''; }
 /* players you sold with a sell-on clause sometimes move again */
-function resale(p) { const from = S.T[p.t], c = Object.values(S.T).filter(t => t.id !== p.t && t.id !== S.me && Math.abs(DIV[t.div].q.m + 3 - ovr(p)) < 9 && squadOf(t.id).length < 22); if (!c.length || squadOf(from.id).length < 13) return; const t = pick(c), f = r10(value(p) * (.9 + rnd() * .5)), a = Math.round(f * p.mso / 100); money(S.me, a, 'Sell-on share, ' + p.n); news(`${from.n} sell ${p.n} to ${t.n} for ${gb(f)}. Your ${p.mso}% is ${gb(a)}.`); if (SQ) { SQ[p.t].splice(SQ[p.t].indexOf(p), 1); SQ[t.id].push(p); } delete p.mso; join(p, t.id); }
+function resale(p) { const from = S.T[p.t], c = Object.values(S.T).filter(t => t.id !== p.t && t.id !== S.me && Math.abs(DIV[t.div].q.m + 3 - ovr(p)) < 9 && squadOf(t.id).length < 22); if (!c.length || squadOf(from.id).length < 13) return; const t = pick(c), f = r10(value(p) * (.9 + rnd() * .5)), a = Math.round(f * p.mso / 100); money(S.me, a, 'Sell-on share, ' + p.n); news(`${from.n} sell ${p.n} to ${t.n} for ${gb(f)}. Your ${p.mso}% is ${gb(a)}.`); if (SQ) { SQ[p.t].splice(SQ[p.t].indexOf(p), 1); SQ[t.id].push(p); } delete p.mso; recTx(p, from.id, t.id, 'Permanent', f); join(p, t.id); }
 /* other clubs put fringe players up for sale */
 function listOthers(ch) { indexSquads(); for (const id in S.T) { if (id === S.me) continue; const sq = SQ[id].filter(p => !p.ln).sort((a, b) => ovr(b) - ovr(a)); sq.forEach((p, i) => { if (i > 11 && rnd() < ch) p.ls = 1; }); } SQ = null; }
 function release(id) { if (S.P[id].ln) { goHome(S.P[id], 'You ended the loan early.'); return ''; } if (squad(S.me).length <= 11) return 'You need at least 11 players.'; S.P[id].t = null; S.P[id].ls = 0; delete S.P[id].sx; dropXI(id); S.bids = S.bids.filter(b => b.p !== id); return ''; }
@@ -1252,7 +1271,7 @@ function promoteFrom2nd(id) {
   if (!p || p.t !== d.id) return 'He is not in your 2nd XI squad.';
   if (squad(S.me).length >= 24) return 'Your 1st XI squad is full at 24. Release or move someone first.';
   if (squad(d.id).length <= 11) return `${d.n} need to keep at least 11 players.`;
-  join(p, S.me);
+  recTx(p, d.id, S.me, 'Promoted (2nd XI)', 0); join(p, S.me);
   delete p.sx;
   d.xis = (d.xis || []).filter(i => i !== p.id);
   if (d.wk === p.id) d.wk = null;
@@ -1348,7 +1367,7 @@ function endSeason() {
 }
 const avg = s => (s.i || 0) - (s.no || 0) > 0 ? s.r / ((s.i || 0) - (s.no || 0)) : s.r || 0;
 function leaders(div, kind, n) { const inD = p => p.t && (!div || S.T[p.t].div === div); const L = Object.values(S.P).filter(p => inD(p) && (kind === 'w' ? p.st.w : p.st.r)); L.sort(kind === 'w' ? (a, b) => b.st.w - a.st.w || a.st.rc - b.st.rc : (a, b) => b.st.r - a.st.r); return L.slice(0, n); }
-function compLeaders(ck, kind) { const L = []; for (const id in S.P) { const p = S.P[id], s = p.stC && p.stC[ck]; if (s && (kind === 'w' ? s.w : s.r)) L.push({ p, s }); } L.sort(kind === 'w' ? (a, b) => (b.s.w || 0) - (a.s.w || 0) || (a.s.rc || 0) - (b.s.rc || 0) : (a, b) => (b.s.r || 0) - (a.s.r || 0)); return L; }
+function compLeaders(ck, kind, allTime = true) { const L = []; for (const id in S.P) { const p = S.P[id], s = allTime ? (p.stCA && p.stCA[ck]) || (p.stC && p.stC[ck]) : (p.stC && p.stC[ck]); if (s && (kind === 'w' ? s.w : s.r)) L.push({ p, s }); } L.sort(kind === 'w' ? (a, b) => (b.s.w || 0) - (a.s.w || 0) || (a.s.rc || 0) - (b.s.rc || 0) : (a, b) => (b.s.r || 0) - (a.s.r || 0)); return L; }
 function awards() { const f = d => { const a = leaders(d, 'r', 1)[0], b = leaders(d, 'w', 1)[0]; return [a && [a.n, S.T[a.t].n, a.st.r], b && [b.n, S.T[b.t].n, b.st.w]]; }; return { div: f(S.T[S.me].div), all: f('') }; }
 
 function nextSeason() {
@@ -1358,7 +1377,13 @@ function nextSeason() {
   for (const t in S.rel.mv) S.T[t].div = S.rel.mv[t];
   S.yr++; const joiners = [];
   for (const k in S.P) {
-    const p = S.P[k]; if (p.st && (p.st.m || p.st.r || p.st.w)) { p.prev = { yr: S.yr, ...p.st }; } p.st = {}; p.stC = {}; delete p.s2; p.rt = []; p.jg = p.sg = 0; p.gn = 0; p.fo = 0; p.fi = 100; p.in = 0; p.a++; p.ls = 0;
+    const p = S.P[k]; if (p.st && (p.st.m || p.st.r || p.st.w)) {
+      const yrDone = S.yr - 1;
+      p.prev = { yr: yrDone, ...p.st };
+      p.hist = p.hist || [];
+      p.hist.unshift({ yr: yrDone, club: p.t && S.T[p.t] ? S.T[p.t].n : 'Free agency', ...p.st });
+    }
+    p.st = {}; p.stC = {}; delete p.s2; p.rt = []; p.jg = p.sg = 0; p.gn = 0; p.fo = 0; p.fi = 100; p.in = 0; p.a++; p.ls = 0;
     const o = ovr(p); if (p.a < 26 && o < p.pot && p.t !== S.me) { const g = rnd() * 2.2; p.b = Math.min(97, p.b + g * (p.r === 'BWL' ? .3 : 1)); p.w = Math.min(97, p.w + g * (p.r === 'BAT' || p.r === 'WK' ? .2 : 1)); }
     if (p.a > 33) { const l = (p.a - 32) * .22 + rnd(); for (const q of ['b', 'w', 'f', 's', 'k']) p[q] = Math.max(5, Math.round((p[q] - l * (q === 'f' || q === 's' ? 1.5 : 1)) * 10) / 10); }
     for (const q of ['b', 'w', 'f', 's', 'k']) p[q] = Math.round(p[q] * 10) / 10;
@@ -1384,7 +1409,30 @@ function nextSeason() {
       const cnt = r => sq.filter(p => p.r === r).length; if (!cnt('WK')) { const p = mkPlayer(lvl, 'WK'); join(p, t); sq.push(p); } while (sq.filter(p => p.r === 'BWL' || p.r === 'AR').length < 6) { const p = mkPlayer(lvl, 'BWL'); join(p, t); sq.push(p); } while (sq.length < 14) { const p = mkPlayer(lvl, pick(['BAT', 'BAT', 'AR'])); join(p, t); sq.push(p); }
     }
   }
-  SQ = null; const fr = Object.values(S.P).filter(p => p.t == null).sort((a, b) => ovr(b) - ovr(a)); fr.slice(110).forEach(p => delete S.P[p.id]); topUpFree(60);
+  // Snap up free agents into AI squads before the new season so teams get stronger and free agency stays lean
+  const aiTeams = Object.keys(S.T).filter(id => id !== S.me);
+  const allFA = Object.values(S.P).filter(p => p.t == null).sort((a, b) => ovr(b) - ovr(a));
+  for (const fp of allFA) {
+    if (Object.values(S.P).filter(q => q.t == null).length <= 15) break;
+    const cands = aiTeams.filter(id => {
+      const sq = SQ[id];
+      if (!sq || sq.length >= 22) return false;
+      if (fp.os && (DIV[S.T[id].div].t > 1 || sq.some(q => q.os))) return false;
+      return true;
+    });
+    if (!cands.length) break;
+    cands.sort((a, b) => {
+      const aCo = fp.homeCo && DIV[S.T[a].div].co === fp.homeCo ? 4 : 0;
+      const bCo = fp.homeCo && DIV[S.T[b].div].co === fp.homeCo ? 4 : 0;
+      return (Math.abs(DIV[S.T[a].div].q.m - ovr(fp)) - aCo) - (Math.abs(DIV[S.T[b].div].q.m - ovr(fp)) - bCo);
+    });
+    const dst = cands[0];
+    recTx(fp, null, dst, 'Free signing', 0);
+    join(fp, dst); delete fp.relYr; fp.ctExp = S.yr + 1;
+    SQ[dst].push(fp);
+  }
+  SQ = null;
+  topUpFree(15);
   startSeason(); S.ledger.unshift({ d: S.cal[0].d, a: DIV[S.T[S.me].div].q.spon, w: 'Season sponsorship' });
   if (xiProblems(S.me).length) autoXI(S.me); if (joiners.length) news(`Up from the juniors: ${joiners.join(', ')}.`); news(`Fixtures are out for ${S.yr}. You are in ${DIV[S.T[S.me].div].n}.`);
 }
@@ -1407,7 +1455,7 @@ const badge = (t, z = 34) => { const [a, b] = t.c, k = hsh(t.club) % 5, id = 'b'
 const tn = id => esc(T(id).n);
 const tm = id => T(id) ? `<button class="lk" data-a="team" data-v="${id}">${esc(T(id).n)}</button>` : '';
 const plName = n => { const p = Object.values(S.P).find(q => q.n === n); return p ? pl(p) : esc(n); };
-let ui = { v: 'home', back: 'home', div: null, ltab: 'tbl', sttab: 'sq', stmode: 's', stdiv: '', strole: '', stsort: 'r', stq: '', stmin: '', ftab: 'mine', fdiv: '', ln: 10, t20n: 10, natn: 10, shots: [], sel: null, sdiv: 'P', sq: 'team', tab: 'find', so: 'grp', mtab: 'live', tr: { q: '', role: '', div: '', max: '', free: '', minr: '', minba: '', minw: '', maxwa: '', sort: 'ovr' }, tid: null, ttab: 'ov', tso: 'ovr', n: 40, saved: '' };
+let ui = { v: 'home', back: 'home', div: null, ltab: 'tbl', sttab: 'sq', stmode: 's', stdiv: '', strole: '', stsort: 'r', stq: '', stmin: '', ftab: 'mine', fdiv: '', ln: 10, t20n: 10, natn: 10, cmode: 'all', shots: [], sel: null, sdiv: 'P', sq: 'team', tab: 'find', so: 'grp', mtab: 'live', tr: { q: '', role: '', div: '', max: '', free: '', minr: '', minba: '', minw: '', maxwa: '', sort: 'ovr' }, tid: null, ttab: 'ov', tso: 'ovr', n: 40, saved: '' };
 
 /* ---------- saving: this browser at once, the person's own cloud store shortly after ---------- */
 const KEY = 'three-counties-cricket-save';
@@ -1572,11 +1620,22 @@ function playerV() {
   return frame('Player profile', '', `<div class="ph" style="--c1:${c ? c.c[0] : '#3a4440'}">${c ? badge(c, 66) : ''}<div class="sp"><h1 style="font-size:34px">${esc(p.n)}</h1><p>${ROLE[p.r]}, ${p.a}${p.os ? ', overseas (' + esc(p.os) + ')' : ''}. ${c ? tm(c.id) + ', ' + DIV[c.div].n : 'Free agent'}${p.ln ? `, on loan from ${tm(p.ln.o)}${p.ln.g ? `, ${p.ln.g} games left` : ''}` : ''}</p><p class="dim">${p.h === 'L' ? 'Left' : 'Right'}-hand bat${p.w > 24 ? ', ' + BOWL[p.bt].toLowerCase() : ''}</p></div><div class="stat r"><b style="font-size:52px;line-height:.9" class="${cls(ovr(p) - mean())}">${ovr(p)}</b><span>Overall</span></div></div>
 <div class="row"><button data-a="view" data-v="${ui.back}">Back</button><span class="sp"></span>${act}</div>${!mine && !own && why && loanW && l3 ? `<p class="red b">${esc(why)}</p>` : ''}
 <div class="g">${ATTR.map(([n, L]) => pan(n, `<div class="att">${L.map(([k, l, core]) => `<span>${k === 'mov' && isSpin(p.bt) ? 'Turn' : l}</span>${a20(att(p, k, core))}`).join('')}</div>`, 's3')).join('')}
-${pan('Stats: This season, Last season & Career', `<div class="scroll"><table><thead><tr><th>Period</th><th class="r">M</th><th class="r">Runs</th><th class="r">B.Ave</th><th class="r">HS</th><th class="r">50/100</th><th class="r">Overs</th><th class="r">Wkts</th><th class="r">W.Ave</th><th class="r">Best</th><th class="r">Ct</th></tr></thead><tbody>
-<tr><td class="b">This season (${S.yr})</td><td class="r">${s.m || 0}</td><td class="r b">${s.r || 0}</td><td class="r">${s.i ? avg(s).toFixed(1) : '–'}</td><td class="r">${s.hs != null ? s.hs + (s.hn ? '*' : '') : '–'}</td><td class="r">${s.f || 0}/${s.c || 0}</td><td class="r">${s.o ? overs(s.o) : '–'}</td><td class="r b">${s.w || 0}</td><td class="r">${s.w ? (s.rc / s.w).toFixed(1) : '–'}</td><td class="r">${s.bw ? s.bw + '/' + s.br : '–'}</td><td class="r">${s.ct || 0}</td></tr>
-${p.prev ? `<tr><td class="dim">Last season (${p.prev.yr})</td><td class="r">${p.prev.m || 0}</td><td class="r b">${p.prev.r || 0}</td><td class="r">${p.prev.i ? avg(p.prev).toFixed(1) : '–'}</td><td class="r">${p.prev.hs != null ? p.prev.hs + (p.prev.hn ? '*' : '') : '–'}</td><td class="r">${p.prev.f || 0}/${p.prev.c || 0}</td><td class="r">${p.prev.o ? overs(p.prev.o) : '–'}</td><td class="r b">${p.prev.w || 0}</td><td class="r">${p.prev.w ? (p.prev.rc / p.prev.w).toFixed(1) : '–'}</td><td class="r">${p.prev.bw ? p.prev.bw + '/' + p.prev.br : '–'}</td><td class="r">${p.prev.ct || 0}</td></tr>` : `<tr><td class="dim">Last season</td><td colspan="10" class="dim">No recorded stats from last season yet.</td></tr>`}
-<tr style="border-top:1px solid var(--line)"><td class="b">Career total</td><td class="r b">${p.ca[0]}</td><td class="r b">${p.ca[1]}</td><td class="r dim">–</td><td class="r dim">–</td><td class="r dim">–</td><td class="r dim">–</td><td class="r b">${p.ca[2]}</td><td class="r dim">–</td><td class="r dim">–</td><td class="r dim">–</td></tr>
-</tbody></table></div>${mine && p.s2 && p.s2.m && second() ? `<p class="dim">For the ${esc(second().n)}: ${p.s2.m} matches, ${p.s2.r || 0} runs, ${p.s2.w || 0} wickets.</p>` : ''}<div class="row"><span class="dim">Last five ratings</span>${(p.rt || []).map(v => `<span class="tag ${v >= 7 ? 'w' : v < 5.700 ? 'l' : ''}">${v.toFixed(1)}</span>`).join('') || '<span class="dim">None yet</span>'}</div>`, 's12')}
+${pan('All-time stats & season-by-season history', (() => {
+  const rowOf = (lbl, st, cls='') => `<tr class="${cls}"><td>${lbl}</td><td class="r">${st.m || 0}</td><td class="r b">${st.r || 0}</td><td class="r">${st.i ? avg(st).toFixed(1) : '–'}</td><td class="r">${st.hs != null ? st.hs + (st.hn ? '*' : '') : '–'}</td><td class="r">${st.f || 0}/${st.c || 0}</td><td class="r">${st.o ? overs(st.o) : '–'}</td><td class="r b">${st.w || 0}</td><td class="r">${st.w ? (st.rc / st.w).toFixed(1) : '–'}</td><td class="r">${st.o ? (st.rc / st.o * 6).toFixed(2) : '–'}</td><td class="r">${st.bw ? st.bw + '/' + st.br : '–'}</td><td class="r">${st.ct || 0}</td></tr>`;
+  const histRows = (p.hist && p.hist.length ? p.hist : p.prev ? [{ yr: p.prev.yr, club: '', ...p.prev }] : []).map(h => rowOf(`<span class="dim">${h.yr}${h.club ? ' · ' + esc(h.club) : ''}</span>`, h)).join('');
+  const caT = p.caT || { m: p.ca[0], r: p.ca[1], w: p.ca[2] };
+  const allTeams = (p.teams && p.teams.length ? p.teams : (c ? [c.n] : [])).map(esc).join(', ') || 'None';
+  const txRows = (p.tx || []).map(x => `<tr><td class="dim nw">${x.yr}${x.d ? ' · ' + day(x.d) : ''}</td><td>${esc(x.k)}</td><td>${esc(x.from)}</td><td>${esc(x.to)}</td><td class="r nw">${x.fee ? gbp(x.fee) : 'Free'}</td></tr>`).join('') || '<tr><td colspan="5" class="dim">No transfers recorded yet.</td></tr>';
+  return `<div class="scroll"><table><thead><tr><th>Season / Club</th><th class="r">M</th><th class="r">Runs</th><th class="r">B.Ave</th><th class="r">HS</th><th class="r">50/100</th><th class="r">Overs</th><th class="r">Wkts</th><th class="r">W.Ave</th><th class="r">Econ</th><th class="r">Best</th><th class="r">Ct</th></tr></thead><tbody>
+${rowOf(`<b>${S.yr} · ${c ? esc(c.n) : 'Free agent'}</b>`, s)}
+${histRows}
+${rowOf('<b>All-time career total</b>', caT, 'me')}
+</tbody></table></div>
+${mine && p.s2 && p.s2.m && second() ? `<p class="dim">For the ${esc(second().n)}: ${p.s2.m} matches, ${p.s2.r || 0} runs, ${p.s2.w || 0} wickets.</p>` : ''}
+<p style="font-size:13px"><span class="dim">Teams played for:</span> <b>${allTeams}</b></p>
+<div class="row"><span class="dim">Last five ratings</span>${(p.rt || []).map(v => `<span class="tag ${v >= 7 ? 'w' : v < 5.700 ? 'l' : ''}">${v.toFixed(1)}</span>`).join('') || '<span class="dim">None yet</span>'}</div>
+<details style="margin-top:6px"><summary>Transfer history (${(p.tx || []).length})</summary><div class="scroll" style="margin-top:6px"><table><thead><tr><th>Date</th><th>Type</th><th>From</th><th>To</th><th class="r">Fee</th></tr></thead><tbody>${txRows}</tbody></table></div></details>`;
+})(), 's12')}
 ${pan('Report', `<div class="kv2"><span class="dim">Ability for your level</span>${star(ovr(p))}<span class="dim">Potential</span>${star(p.pot)}<span class="dim">Outlook</span><b>${room > 9 ? 'A lot more to come' : room > 3 ? 'Still improving' : p.a > 33 ? 'Past his peak' : 'At his level'}</b><span class="dim">Form</span><b>${form(p)}</b>${(() => { const rl = relOf(p); return (rl.fav.length ? `<span class="dim">Favourites</span><b class="grn">${rl.fav.map(esc).join(', ')}</b>` : '') + (rl.dis.length ? `<span class="dim">Disliked</span><b class="red">${rl.dis.map(esc).join(', ')}</b>` : ''); })()}${mine ? `<span class="dim">Condition</span><span style="width:90px">${cond(p)}</span><span class="dim">Morale</span><b class="${(p.hap ?? 65) < 40 ? 'red' : ''}">${mood(p)}</b><span class="dim">Promised</span><b>${p.prom ? PROM[p.prom] : 'Nothing agreed'}${p.jg ? `, picked for ${p.sg || 0} of ${p.jg}` : ''}</b>` : ''}</div>`, 's3')}
 ${pan(mine && !p.ln ? 'Terms' : 'Cost', `<div class="kv2"><span class="dim">Value</span><b>${gbp(value(p))}</b><span class="dim">Contract</span><b>${esc(contractLabel(p))}</b><span class="dim">Home county</span><b>${CO[homeCountyOf(p)] || "Unknown"}</b><span class="dim">Expenses a match</span><b>${gbp(fee(p))}</b>${p.ln ? `<span class="dim">Share paid by borrower</span><b>${p.ln.sh}%</b>` : ''}${p.sell ? `<span class="dim">Sell-on to ${tn(p.sell.t)}</span><b>${p.sell.pc}%</b>` : ''}${!mine && !own ? `<span class="dim">Permanent</span><b>${why ? 'Not possible' : p.t ? (p.ls ? 'Available' : 'Would need persuading') : 'Free agent'}</b><span class="dim">Season loan</span><b>${loanW ? 'Not possible' : 'Open to it'}</b><span class="dim">3-game loan</span><b>${l3 ? 'Not possible' : 'Open to it'}</b>` : ''}</div>`, 's3')}
 ${mine && !p.ln ? pan('Edit player', `<div class="row" style="align-items:end"><label for="pn" class="sp">Name<input id="pn" value="${esc(p.n)}" maxlength="40"></label><button data-a="ren" data-v="${p.id}">Save name</button></div><details><summary>Edit ratings</summary><div class="stats" style="padding-top:8px">${[['b', 'Batting'], ['w', 'Bowling'], ['f', 'Fielding'], ['k', 'Keeping'], ['s', 'Stamina']].map(([k, n]) => `<label for="r_${k}">${n}<input id="r_${k}" type="number" min="5" max="97" value="${n0(p[k])}"></label>`).join('')}<label for="r_a">Age<input id="r_a" type="number" min="16" max="70" value="${p.a}"></label><label for="r_r">Role<select id="r_r">${Object.entries(ROLE).map(([k, n]) => `<option value="${k}" ${p.r === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label><label for="r_bt">Bowls<select id="r_bt">${Object.entries(BOWL).map(([k, n]) => `<option value="${k}" ${p.bt === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label></div><button style="margin-top:12px" data-a="rate" data-v="${p.id}">Save ratings</button></details>`, 's12') : ''}</div>`);
@@ -1747,14 +1806,17 @@ function fixRowList(ms) {
 
 function compStatsPanels(ck, titlePrefix, limitKey, moreAct, allAct) {
   const lim = ui[limitKey] || 10;
-  const batAll = compLeaders(ck, 'r');
-  const bwlAll = compLeaders(ck, 'w');
+  const isAll = (ui.cmode || 'all') === 'all';
+  const batAll = compLeaders(ck, 'r', isAll);
+  const bwlAll = compLeaders(ck, 'w', isAll);
+  const lbl = isAll ? 'All-time' : S.yr;
   const batRows = batAll.slice(0, lim).map(({ p, s }, i) => `<tr class="${p.t === S.me ? 'me' : ''}"><td class="dim">${i + 1}</td><td class="nw">${pl(p)}</td><td class="dim wide nw">${p.t ? tm(p.t) : 'Free'}</td><td class="r">${s.m || 0}</td><td class="r b">${s.r || 0}</td><td class="r">${s.i ? avg(s).toFixed(1) : '–'}</td><td class="r">${s.hs != null ? s.hs + (s.hn ? '*' : '') : '–'}</td><td class="r wide">${s.f || 0}/${s.c || 0}</td></tr>`).join('') || '<tr><td colspan="8" class="dim">No runs recorded in this competition yet.</td></tr>';
   const bwlRows = bwlAll.slice(0, lim).map(({ p, s }, i) => `<tr class="${p.t === S.me ? 'me' : ''}"><td class="dim">${i + 1}</td><td class="nw">${pl(p)}</td><td class="dim wide nw">${p.t ? tm(p.t) : 'Free'}</td><td class="r">${s.m || 0}</td><td class="r wide">${s.o ? overs(s.o) : '–'}</td><td class="r b">${s.w || 0}</td><td class="r">${s.w ? (s.rc / s.w).toFixed(1) : '–'}</td><td class="r wide">${s.o ? (s.rc / s.o * 6).toFixed(2) : '–'}</td><td class="r wide">${s.bw ? s.bw + '/' + s.br : '–'}</td></tr>`).join('') || '<tr><td colspan="9" class="dim">No wickets recorded in this competition yet.</td></tr>';
   const moreBtn = (total) => total > lim ? `<div class="row"><button class="sm" data-a="${moreAct}">Show more (${Math.min(lim + 20, total)} of ${total})</button><button class="sm" data-a="${allAct}">Show all (${total})</button></div>` : (total > 10 ? `<p class="dim" style="font-size:13px">Showing all ${total} players</p>` : '');
-  return `<div class="g">
-    ${pan(`${titlePrefix} — Most runs`, `<div class="scroll"><table><thead><tr><th>#</th><th>Player</th><th class="wide">Club</th><th class="r">M</th><th class="r">Runs</th><th class="r">Ave</th><th class="r">HS</th><th class="r wide">50/100</th></tr></thead><tbody>${batRows}</tbody></table></div>${moreBtn(batAll.length)}`, 's6')}
-    ${pan(`${titlePrefix} — Most wickets`, `<div class="scroll"><table><thead><tr><th>#</th><th>Player</th><th class="wide">Club</th><th class="r">M</th><th class="r wide">Ov</th><th class="r">Wkts</th><th class="r">Ave</th><th class="r wide">Econ</th><th class="r wide">Best</th></tr></thead><tbody>${bwlRows}</tbody></table></div>${moreBtn(bwlAll.length)}`, 's6')}
+  const toggle = `<div class="row" style="margin-bottom:4px">${tabs('cmode', ui.cmode || 'all', [['all', 'All-time cumulative'], ['yr', 'This season']])}</div>`;
+  return `${toggle}<div class="g">
+    ${pan(`${titlePrefix} (${lbl}) — Most runs`, `<div class="scroll"><table><thead><tr><th>#</th><th>Player</th><th class="wide">Club</th><th class="r">M</th><th class="r">Runs</th><th class="r">Ave</th><th class="r">HS</th><th class="r wide">50/100</th></tr></thead><tbody>${batRows}</tbody></table></div>${moreBtn(batAll.length)}`, 's6')}
+    ${pan(`${titlePrefix} (${lbl}) — Most wickets`, `<div class="scroll"><table><thead><tr><th>#</th><th>Player</th><th class="wide">Club</th><th class="r">M</th><th class="r wide">Ov</th><th class="r">Wkts</th><th class="r">Ave</th><th class="r wide">Econ</th><th class="r wide">Best</th></tr></thead><tbody>${bwlRows}</tbody></table></div>${moreBtn(bwlAll.length)}`, 's6')}
   </div>`;
 }
 
@@ -2058,7 +2120,7 @@ const A = {
   },
   load: v => { S.load = +v; save(); render(true); }, more: () => { ui.n += 40; $('#trl').innerHTML = transRows(); },
   take: v => { const b = bidById(v), p = P(b.p), t = T(b.t), pay = payoff(p, t, b.k); ask(b.k === 'P' ? `Sell ${p.n}?` : `Loan ${p.n} out?`, `${t.n}: ${termText(b.k, b.o, b.op).replace('you cover', 'they cover').replace('if you go up', 'if they go up').replace('we can recall', 'you can recall')}.${pay ? ` ${p.n} also wants ${gbp(pay)} from you to leave.` : ''}`, 'Agree the deal', () => sold(dealOut(b.id), p, t)); }, nob: v => { S.bids = S.bids.filter(b => b.id !== +v); if (ui.v === 'bid') { ui.v = 'trans'; ui.tab = 'deals'; } save(); render(true); },
-  ldiv: v => { ui.div = v; ui.ltab = 'tbl'; ui.ln = 10; render(true); }, lmore: () => { ui.ln = (ui.ln || 10) + 20; render(true); }, lall: () => { ui.ln = 9999; render(true); }, t20more: () => { ui.t20n = (ui.t20n || 10) + 20; render(true); }, t20all: () => { ui.t20n = 9999; render(true); }, natmore: () => { ui.natn = (ui.natn || 10) + 20; render(true); }, natall: () => { ui.natn = 9999; render(true); }, goc: v => { ui.div = v; ui.ltab = 'tbl'; ui.v = 'league'; render(); }, gorec: () => { ui.ltab = 'rec'; ui.v = 'league'; render(); }, upg: v => { if (upgrade(v)) toast('Work has started, and it shows already.'); save(); render(true); }, card: v => { ui.card = v; ui.v = 'card'; render(); },
+  ldiv: v => { ui.div = v; ui.ltab = 'tbl'; ui.ln = 10; render(true); }, cmode: v => { ui.cmode = v; render(true); }, lmore: () => { ui.ln = (ui.ln || 10) + 20; render(true); }, lall: () => { ui.ln = 9999; render(true); }, t20more: () => { ui.t20n = (ui.t20n || 10) + 20; render(true); }, t20all: () => { ui.t20n = 9999; render(true); }, natmore: () => { ui.natn = (ui.natn || 10) + 20; render(true); }, natall: () => { ui.natn = 9999; render(true); }, goc: v => { ui.div = v; ui.ltab = 'tbl'; ui.v = 'league'; render(); }, gorec: () => { ui.ltab = 'rec'; ui.v = 'league'; render(); }, upg: v => { if (upgrade(v)) toast('Work has started, and it shows already.'); save(); render(true); }, card: v => { ui.card = v; ui.v = 'card'; render(); },
   play: () => { const x = myMatch(), pr = xiProblems(S.me); if (pr.length) { ui.v = 'squad'; render(); return toast(pr[0]); } if (x.k === 'L' && rainOff(x)) { toast(`Rain. Not a ball bowled, ${PTS[DIV[x.d].pt].c} points each.`); finishDay(); save(true); return render(); } const o = x.m.h === S.me ? x.m.a : x.m.h; autoXI(o); S.live = newMatch(x.m.h, x.m.a, x.k, x.k === 'C' ? 20 : x.k === 'NC' ? 50 : DIV[x.d].ov, true); ui.shots = []; save(); render(); },
   simday: () => { const x = myMatch(); if (x && xiProblems(S.me).length) autoXI(S.me); const ix = S.ix; if (x && !(x.k === 'L' && rainOff(x))) { const o = x.m.h === S.me ? x.m.a : x.m.h; autoXI(o); const M = newMatch(x.m.h, x.m.a, x.k, x.k === 'C' ? 20 : x.k === 'NC' ? 50 : DIV[x.d].ov); decide(M); while (!M.done) playOver(M); applyMatch(x, M); S.cards[ix] = slim(M); } else if (x) toast(`Rained off. ${PTS[DIV[x.d].pt].c} points each.`); finishDay(); ui.v = 'home'; save(true); render(); },
   toss: v => { const M = S.live; decide(M, v || null); log(M, 'i', `${T(M.toss).n} win the toss and ${M.chose}.`); save(); render(); },
