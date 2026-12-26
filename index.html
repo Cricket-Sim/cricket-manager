@@ -146,6 +146,22 @@ dialog{border-radius:14px;box-shadow:0 24px 60px rgba(0,0,0,.6)}
 .teams button:hover{transform:translateY(-1px);border-color:var(--dim)}
 .cos button{border-radius:var(--radius-sm)}
 
+
+/* ---------- v13 Cup Knockout Tree ---------- */
+.bracket{display:flex;gap:16px;overflow-x:auto;padding-bottom:8px;align-items:stretch}
+.bcol{min-width:210px;display:flex;flex-direction:column;gap:8px;flex:none}
+.bhead{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--dim);font-weight:700;padding-bottom:4px;border-bottom:1px solid var(--line)}
+.blist{display:flex;flex-direction:column;justify-content:space-around;gap:10px;flex:1}
+.bmatch{background:var(--side);border:1px solid var(--line);border-radius:var(--radius-sm);padding:8px 10px;display:grid;gap:4px}
+.bt{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;padding:2px 4px;border-radius:4px}
+.bt.win{font-weight:750;color:var(--ink)}
+.bt.los{color:var(--dim)}
+.bt.me-tm{background:color-mix(in srgb,var(--c1) 40%,transparent)}
+.bs{font-variant-numeric:tabular-nums;font-size:12.5px;color:var(--dim)}
+.bt.win .bs{color:var(--good)}
+.bbtn{min-height:24px;padding:1px 6px;font-size:11.5px;justify-self:end;margin-top:2px}
+.bchamp{display:flex;align-items:center;gap:10px;border-color:var(--acc);background:color-mix(in srgb,var(--acc) 12%,var(--side))}
+
 </style>
 </head>
 <body>
@@ -1998,10 +2014,43 @@ function statsV() {
   return frame('Stats', `${esc(me().n)} — ${S.yr} season`, `${nav}<div class="row">${tabs('stmode', mode, [['s', 'This season'], ['c', 'Career']])}</div>${pan('', `<div class="scroll"><table><thead><tr><th>Player</th><th>Role</th><th class="r">M</th>${th('r', 'Runs')}${th('bave', 'B.Ave')}${th('hs', 'HS')}<th class="r">50/100</th><th class="r">Overs</th>${th('w', 'Wkts')}${th('wave', 'W.Ave')}${th('econ', 'Econ')}<th class="r">Best</th>${th('ct', 'Ct')}${th('rtg', 'Rtg')}</tr></thead><tbody>${sq.map(p => { const s = p.st || {}; return `<tr><td class="nw">${pl(p)}</td><td class="dim">${R3[p.r]}</td><td class="r">${s.m || 0}</td><td class="r b">${s.r || 0}</td><td class="r">${s.i ? avg(s).toFixed(1) : '–'}</td><td class="r">${s.hs != null ? s.hs + (s.hn ? '*' : '') : '–'}</td><td class="r">${s.f || 0}/${s.c || 0}</td><td class="r">${s.o ? overs(s.o) : '–'}</td><td class="r b">${s.w || 0}</td><td class="r">${s.w ? (s.rc / s.w).toFixed(1) : '–'}</td><td class="r">${s.o ? (s.rc / s.o * 6).toFixed(2) : '–'}</td><td class="r">${s.bw ? s.bw + '/' + s.br : '–'}</td><td class="r">${s.ct || 0}</td><td class="r">${rtg(p)}</td></tr>`; }).join('')}</tbody></table></div>`)}`);
 }
 
+function cupTreeH(cup, labels) {
+  if (!cup || !cup.r || !cup.r.length) return '<p class="dim">Draw not available yet.</p>';
+  const f = (r, w) => `${r}${w < 10 ? '/' + w : ''}`;
+  const cols = cup.r.map((round, ri) => {
+    const cards = round.map(m => {
+      const k = regMatch(m);
+      const hs = m.s ? f(m.s[0], m.s[1]) : '';
+      const as = m.s ? f(m.s[3], m.s[4]) : '';
+      const hw = m.res && m.res.win === m.h;
+      const aw = m.res && m.res.win === m.a;
+      const hme = m.h === S.me ? ' me-tm' : '';
+      const ame = m.a === S.me ? ' me-tm' : '';
+      return `<div class="bmatch">
+        <div class="bt${hw ? ' win' : m.res ? ' los' : ''}${hme}"><span>${tm(m.h)}</span><span class="bs">${hs}</span></div>
+        <div class="bt${aw ? ' win' : m.res ? ' los' : ''}${ame}"><span>${tm(m.a)}</span><span class="bs">${as}</span></div>
+        <button class="sm bbtn" data-a="${m.res ? 'msum' : 'mprev'}" data-v="${k}">${m.res ? 'Info' : 'Preview'}</button>
+      </div>`;
+    }).join('');
+    return `<div class="bcol"><div class="bhead">${labels[ri] || 'Round ' + (ri + 1)}</div><div class="blist">${cards}</div></div>`;
+  }).join('');
+  const champ = cup.win ? `<div class="bcol"><div class="bhead">Winners</div><div class="blist"><div class="bmatch bchamp">${badge(T(cup.win), 36)}<div><b>${tm(cup.win)}</b><br><span class="dim" style="font-size:12px">Champions</span></div></div></div></div>` : '';
+  return `<div class="bracket">${cols}${champ}</div>`;
+}
+
 function leagueV() {
   const d = (ui.div && S.tb[ui.div]) ? ui.div : (S.tb[me().div] ? me().div : loaded()[0].id), L = k => `<table><tbody>${leaders(d, k, 8).map((p, i) => `<tr class="${p.t === S.me ? 'me' : ''}"><td class="dim">${i + 1}</td><td>${pl(p)}</td><td class="dim">${tm(p.t)}</td><td class="r b">${k === 'w' ? p.st.w : p.st.r}</td><td class="r dim">${k === 'w' ? (p.st.rc / p.st.w).toFixed(1) : avg(p.st).toFixed(1)}</td></tr>`).join('') || '<tr><td class="dim">No matches yet</td></tr>'}</tbody></table>`;
   const e = S.cal.slice(0, S.ix).filter(x => x.k === 'L').pop(), nx = S.cal.slice(S.ix).find(x => x.k === 'L');
   const mainTab = ui.ltab || 'tbl';
+  const cTabs = tabs('ltab', mainTab, [['tbl', 'League table'], ['t20', 'T20 Cup'], ['nat', 'National Sunday Cup'], ['rec', 'Records & H2H']]);
+  if (mainTab === 't20') {
+    const rounds = S.cup && S.cup.r ? S.cup.r.slice().reverse().map((r, j) => pan(CUPR[S.cup.r.length - 1 - j], fixRowList(r))).join('') : pan('T20 Cup', '<p class="dim">Draw not available yet.</p>');
+    return frame('Competitions', 'T20 Cup — tree, fixtures & stats', `${cTabs}${pan('Knockout tree', cupTreeH(S.cup, CUPR))}${compStatsPanels('C', 'T20 Cup', 't20n', 't20more', 't20all')}${rounds}`);
+  }
+  if (mainTab === 'nat') {
+    const rounds = S.ncup && S.ncup.r ? S.ncup.r.slice().reverse().map((r, j) => pan(NCUPR[S.ncup.r.length - 1 - j], fixRowList(r))).join('') : pan('National Sunday Cup', '<p class="dim">Draw not available yet.</p>');
+    return frame('Competitions', 'National Sunday Cup — tree, fixtures & stats', `${cTabs}${pan('Knockout tree', cupTreeH(S.ncup, NCUPR))}${compStatsPanels('NC', 'National Sunday Cup', 'natn', 'natmore', 'natall')}${rounds}`);
+  }
   if (mainTab === 'rec') {
     const R = recs();
     const topObj = (obj, n = 10) => Object.entries(obj || {}).sort((a, b) => b[1] - a[1]).slice(0, n);
@@ -2009,9 +2058,9 @@ function leagueV() {
     const h2hRows = Object.entries(R.h2h || {}).sort((a, b) => b[1].p - a[1].p).map(([id, h]) => T(id) ? `<tr><td>${tm(id)}</td><td class="r">${h.p}</td><td class="r grn">${h.w}</td><td class="r red">${h.l}</td><td class="r">${h.t}</td></tr>` : '').join('') || '<tr><td colspan="5" class="dim">Play a match to start tracking head-to-head records.</td></tr>';
     const allRT = topObj(R.allR).map(([k, v], i) => { const [n, c] = k.split('|'); return `<tr><td class="dim">${i + 1}</td><td>${plName(n)}</td><td class="dim">${esc(c)}</td><td class="r b">${v}</td></tr>`; }).join('') || '<tr><td colspan="4" class="dim">No runs recorded yet</td></tr>';
     const allWT = topObj(R.allW).map(([k, v], i) => { const [n, c] = k.split('|'); return `<tr><td class="dim">${i + 1}</td><td>${plName(n)}</td><td class="dim">${esc(c)}</td><td class="r b">${v}</td></tr>`; }).join('') || '<tr><td colspan="4" class="dim">No wickets recorded yet</td></tr>';
-    return frame('Competitions', 'All-time records & head-to-head', `${tabs('ltab', mainTab, [['tbl', 'League table'], ['rec', 'Records & H2H']])}<div class="g">${pan('Club honours & bests', `<div class="kv2"><span class="dim">Club highest score</span><span>${fmtRec(R.cHs, 'b')}</span><span class="dim">Club best bowling</span><span>${fmtRec(R.cBb, 'w')}</span><span class="dim">Pyramid highest score</span><span>${fmtRec(R.hs, 'b')}</span><span class="dim">Pyramid best bowling</span><span>${fmtRec(R.bb, 'w')}</span></div>`, 's12')}${pan('All-time run scorers', `<table><thead><tr><th></th><th>Player</th><th>Club</th><th class="r">Runs</th></tr></thead><tbody>${allRT}</tbody></table>`, 's6')}${pan('All-time wicket takers', `<table><thead><tr><th></th><th>Player</th><th>Club</th><th class="r">Wkts</th></tr></thead><tbody>${allWT}</tbody></table>`, 's6')}${pan('Head-to-head vs opponents', `<table><thead><tr><th>Opponent</th><th class="r">P</th><th class="r">W</th><th class="r">L</th><th class="r">T</th></tr></thead><tbody>${h2hRows}</tbody></table>`, 's12')}</div>`);
+    return frame('Competitions', 'All-time records & head-to-head', `${tabs('ltab', mainTab, [['tbl', 'League table'], ['t20', 'T20 Cup'], ['nat', 'National Sunday Cup'], ['rec', 'Records & H2H']])}<div class="g">${pan('Club honours & bests', `<div class="kv2"><span class="dim">Club highest score</span><span>${fmtRec(R.cHs, 'b')}</span><span class="dim">Club best bowling</span><span>${fmtRec(R.cBb, 'w')}</span><span class="dim">Pyramid highest score</span><span>${fmtRec(R.hs, 'b')}</span><span class="dim">Pyramid best bowling</span><span>${fmtRec(R.bb, 'w')}</span></div>`, 's12')}${pan('All-time run scorers', `<table><thead><tr><th></th><th>Player</th><th>Club</th><th class="r">Runs</th></tr></thead><tbody>${allRT}</tbody></table>`, 's6')}${pan('All-time wicket takers', `<table><thead><tr><th></th><th>Player</th><th>Club</th><th class="r">Wkts</th></tr></thead><tbody>${allWT}</tbody></table>`, 's6')}${pan('Head-to-head vs opponents', `<table><thead><tr><th>Opponent</th><th class="r">P</th><th class="r">W</th><th class="r">L</th><th class="r">T</th></tr></thead><tbody>${h2hRows}</tbody></table>`, 's12')}</div>`);
   }
-  return frame('Competitions', '', `${tabs('ltab', mainTab, [['tbl', 'League table'], ['rec', 'Records & H2H']])}${divTabs('ldiv', d, loaded())}${pan(DIV[d].n, tableH(d) + `<p class="fine">${rules(DIV[d])}</p>`)}${compStatsPanels(d, DIV[d].s, 'ln', 'lmore', 'lall')}<div class="g">${e ? pan('Latest results', resList(S.fx[d][e.r] || []), 's6') : ''}${nx && S.fx[d][nx.r] ? pan('Next: ' + day(nx.d), `<ul class="list">${S.fx[d][nx.r].map(m => `<li>${tm(m.h)} v ${tm(m.a)}</li>`).join('')}</ul>`, 's6') : ''}</div>`);
+  return frame('Competitions', '', `${tabs('ltab', mainTab, [['tbl', 'League table'], ['t20', 'T20 Cup'], ['nat', 'National Sunday Cup'], ['rec', 'Records & H2H']])}${divTabs('ldiv', d, loaded())}${pan(DIV[d].n, tableH(d) + `<p class="fine">${rules(DIV[d])}</p>`)}${compStatsPanels(d, DIV[d].s, 'ln', 'lmore', 'lall')}<div class="g">${e ? pan('Latest results', resList(S.fx[d][e.r] || []), 's6') : ''}${nx && S.fx[d][nx.r] ? pan('Next: ' + day(nx.d), `<ul class="list">${S.fx[d][nx.r].map(m => `<li>${tm(m.h)} v ${tm(m.a)}</li>`).join('')}</ul>`, 's6') : ''}</div>`);
 }
 function clubV() {
   const t = me(), wb = sum(t.xis, i => P(i) ? cost(P(i)) : 0), tr = DIV[t.div].q, hm = tr.home * (1 + (t.fac.bar - 1) * .28);
