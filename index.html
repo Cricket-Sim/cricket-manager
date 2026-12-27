@@ -1618,7 +1618,115 @@ function friendlyOpponents() {
   return near.slice(0, 6);
 }
 
-if (typeof module !== 'undefined') module.exports = { newGame, get S() { return S; }, set S(v) { S = v; }, setSeed, DIVS, DIV, TIER, ALL, CO, PTS, loaded, widen, PLAY, TEAMS0, table, finishDay, nextSeason, NCUPR, myMatch, newMatch, decide, playOver, startInn, applyMatch, squad, ovr, value, fee, leaders, compLeaders, matchesNow, simMatch, autoXI, openTalks, respond, interest, willing, offerOut, haggle, dealOut, recall, second, placeP, promoteFrom2nd, rivalsOf, isRival, relOf, addRumour, recs, keepVeteran, letRetire, buildYouthIntake, assignYouth, ensureHonours, recordHonours, addToHoF, buildSponsorOffers, pickSponsor, buildRenewQ, renewContract, expireContract, playFriendly, friendlyOpponents, ensureContract, contractLabel, homeCountyOf, isCrossCounty, setKit, STAFF_INFO, ensureStaff, staffCost, hireStaff, ensureComm, commStatus, commMeeting, bidById, outCost, kindsOf, outCheck, chance, PLAN0, asking, buyCheck, upgrade, facCost, xiProblems, avg };
+
+/* ---------- v15: Manager Job Market ---------- */
+function calcRep() {
+  let rep = 48;
+  const hist = S.hist || [];
+  for (const h of hist) {
+    if (h.p === 1) rep += 9;
+    else if (h.p <= 3) rep += 4;
+    else if (h.p >= h.of - 1) rep -= 4;
+    if (h.c) rep += 7;
+    if (h.nc) rep += 10;
+    if (h.to && h.d && DIV[h.to] && DIV[h.d]) {
+      if (DIV[h.to].t < DIV[h.d].t) rep += 6;
+      else if (DIV[h.to].t > DIV[h.d].t) rep -= 5;
+    }
+  }
+  const myD = S.T[S.me] ? S.T[S.me].div : null;
+  if (myD && S.tb && S.tb[myD]) {
+    const tb = table(myD);
+    const r = tb.find(x => x.id === S.me);
+    if (r && r.p) {
+      const wr = r.w / r.p;
+      rep += Math.round((wr - 0.5) * 20);
+    }
+  }
+  S.mgrRep = clamp(Math.round(rep), 20, 99);
+  return S.mgrRep;
+}
+function ensureJobs() {
+  if (!S.mgrHist) S.mgrHist = [];
+  if (!S.jobs || !Array.isArray(S.jobs)) S.jobs = [];
+  if (!S.jobOffers) S.jobOffers = [];
+  calcRep();
+  if (!S.jobs.length) refreshVacancies(5);
+  return S.jobs;
+}
+function refreshVacancies(count = 5) {
+  const cands = Object.values(S.T).filter(t => t.id !== S.me);
+  const scored = cands.map(t => {
+    let w = 1 + rnd() * 2;
+    if (S.tb && S.tb[t.div]) {
+      const tb = table(t.div);
+      const pos = tb.findIndex(r => r.id === t.id) + 1;
+      if (pos >= tb.length - 2) w += 2.5;
+      else if (pos >= Math.floor(tb.length * 0.6)) w += 1;
+    }
+    return { t, w };
+  }).sort((a, b) => b.w - a.w);
+  const picked = shuffle(scored.slice(0, Math.min(20, scored.length))).slice(0, count).map(x => {
+    const t = x.t;
+    const tb = S.tb && S.tb[t.div] ? table(t.div) : [];
+    const pos = tb.findIndex(r => r.id === t.id) + 1;
+    const reason = pos && pos >= tb.length - 2 ? 'Relegation battle' : pos && pos <= 2 ? 'Manager moved on' : pick(['Fresh direction', 'Board ambition', 'Manager stepped down', 'End of contract']);
+    return { id: t.id, yr: S.yr, reason, applied: 0, status: '' };
+  });
+  S.jobs = picked;
+  S.jobOffers = [];
+  return picked;
+}
+function applyForJob(tid) {
+  ensureJobs();
+  const job = S.jobs.find(j => j.id === tid);
+  const t = S.T[tid];
+  if (!job || !t) return { ok: 0, msg: 'Vacancy no longer available.' };
+  const rep = calcRep();
+  const need = Math.round(78 - DIV[t.div].t * 11);
+  const diff = rep - need;
+  const prob = clamp(0.55 + diff * 0.025, 0.12, 0.96);
+  job.applied = 1;
+  if (rnd() < prob || DIV[t.div].t >= DIV[S.T[S.me].div].t) {
+    job.status = 'offered';
+    if (!S.jobOffers.includes(tid)) S.jobOffers.push(tid);
+    news(`${t.n} are impressed with your application and have offered you the manager's job!`);
+    return { ok: 1, offer: 1, msg: `${t.n} have offered you the job! Click Accept offer to take charge.` };
+  }
+  job.status = 'rejected';
+  return { ok: 0, offer: 0, msg: `${t.n} went with another candidate. Build your reputation and try again later.` };
+}
+function takeJob(tid) {
+  const t = S.T[tid];
+  if (!t || tid === S.me) return false;
+  const old = S.T[S.me];
+  const oldTb = S.tb && S.tb[old.div] ? table(old.div) : [];
+  const oldPos = oldTb.findIndex(r => r.id === old.id) + 1;
+  if (!S.mgrHist) S.mgrHist = [];
+  S.mgrHist.unshift({
+    club: old.n,
+    div: DIV[old.div].n,
+    yr: S.yr,
+    pos: oldPos ? `${oldPos}/${oldTb.length}` : 'Pre-season'
+  });
+  // Cancel pending negotiations/bids/youth/renewals tied to old club
+  S.bids = [];
+  S.neg = null;
+  S.youthQ = [];
+  S.renewQ = [];
+  S.retQ = [];
+  S.me = tid;
+  S.comm = null;
+  S.jobs = (S.jobs || []).filter(j => j.id !== tid);
+  S.jobOffers = (S.jobOffers || []).filter(id => id !== tid);
+  if (typeof ensureComm === 'function') ensureComm();
+  if (typeof buildSponsorOffers === 'function') buildSponsorOffers();
+  if (xiProblems(S.me).length) autoXI(S.me);
+  news(`${S.mgr} leaves ${old.n} to take charge of ${t.n} (${DIV[t.div].n}).`);
+  return true;
+}
+
+if (typeof module !== 'undefined') module.exports = { newGame, get S() { return S; }, set S(v) { S = v; }, setSeed, DIVS, DIV, TIER, ALL, CO, PTS, loaded, widen, PLAY, TEAMS0, table, finishDay, nextSeason, NCUPR, myMatch, newMatch, decide, playOver, startInn, applyMatch, squad, ovr, value, fee, leaders, compLeaders, matchesNow, simMatch, autoXI, openTalks, respond, interest, willing, offerOut, haggle, dealOut, recall, second, placeP, promoteFrom2nd, rivalsOf, isRival, relOf, addRumour, recs, keepVeteran, letRetire, buildYouthIntake, assignYouth, ensureHonours, recordHonours, addToHoF, buildSponsorOffers, pickSponsor, buildRenewQ, renewContract, expireContract, playFriendly, friendlyOpponents, ensureContract, contractLabel, homeCountyOf, isCrossCounty, setKit, STAFF_INFO, ensureStaff, staffCost, hireStaff, ensureComm, commStatus, commMeeting, calcRep, ensureJobs, refreshVacancies, applyForJob, takeJob, bidById, outCost, kindsOf, outCheck, chance, PLAN0, asking, buyCheck, upgrade, facCost, xiProblems, avg };
 
 </script>
 <script>
@@ -1665,6 +1773,7 @@ function opened() {
   if (typeof recs === 'function') recs();
   if (typeof ensureStaff === 'function') ensureStaff();
   if (typeof ensureComm === 'function') ensureComm();
+  if (typeof ensureJobs === 'function') ensureJobs();
   if (typeof ensureHonours === 'function') ensureHonours();
   if (!S.sponOffers && typeof buildSponsorOffers === 'function') buildSponsorOffers();
   if (!S.frPlayed) S.frPlayed = [];
@@ -1711,8 +1820,8 @@ const seg = (a, id, v, L, dis = () => false) => `<div class="seg" role="group">$
 const last5 = tid => { const o = []; for (let i = S.ix; i >= 0 && o.length < 5; i--) { const e = S.cal[i]; if (!e || e.k !== 'L') continue; const m = (S.fx[T(tid).div][e.r] || []).find(m => (m.h === tid || m.a === tid) && m.res); if (m) o.push(m.res.win === tid ? 'W' : m.res.win ? 'L' : m.res.u === 't' ? 'T' : 'N'); } return o.reverse().map(x => `<span class="tag ${x === 'W' ? 'w' : x === 'L' ? 'l' : ''}">${x}</span>`).join(' ') || '<span class="dim">No games yet</span>'; };
 
 /* ---------- shell ---------- */
-const IC = { home: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z', squad: 'M9 11a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7zM3 20c0-4 2.500-6 6-6s6 2 6 6M16 4.500a3.500 3.500 0 0 1 0 6M18 14.500c2 .8 3 2.700 3 5.500', tac: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM10.500 8h3v8h-3zM7 7h.01M17 7h.01M6.500 14h.01M17.500 14h.01', train: 'M4 20l9-9M12 6l6 6 2-2c1-1 1-2 0-3l-3-3c-1-1-2-1-3 0zM6 5a1.500 1.500 0 1 0 0 .1', trans: 'M4 8h14l-4-4M20 16H6l4 4', fix: 'M5 5h14v15H5zM5 10h14M9 3v4M15 3v4', league: 'M7 4h10v5a5 5 0 0 1-10 0zM7 6H4c0 3 1 4 3 4M17 6h3c0 3-1 4-3 4M12 14v4M8 20h8', stats: 'M4 20V10M10 20V4M16 20v-7M22 20H2', club: 'M4 20V9l8-5 8 5v11M9 20v-6h6v6' };
-const VIEWS = [['home', 'Home'], ['squad', 'Squad'], ['tac', 'Tactics'], ['train', 'Training'], ['trans', 'Transfers'], ['fix', 'Fixtures'], ['stats', 'Stats'], ['league', 'Competitions'], ['club', 'Club']];
+const IC = { home: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z', squad: 'M9 11a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7zM3 20c0-4 2.500-6 6-6s6 2 6 6M16 4.500a3.500 3.500 0 0 1 0 6M18 14.500c2 .8 3 2.700 3 5.500', tac: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM10.500 8h3v8h-3zM7 7h.01M17 7h.01M6.500 14h.01M17.500 14h.01', train: 'M4 20l9-9M12 6l6 6 2-2c1-1 1-2 0-3l-3-3c-1-1-2-1-3 0zM6 5a1.500 1.500 0 1 0 0 .1', trans: 'M4 8h14l-4-4M20 16H6l4 4', fix: 'M5 5h14v15H5zM5 10h14M9 3v4M15 3v4', league: 'M7 4h10v5a5 5 0 0 1-10 0zM7 6H4c0 3 1 4 3 4M17 6h3c0 3-1 4-3 4M12 14v4M8 20h8', stats: 'M4 20V10M10 20V4M16 20v-7M22 20H2', club: 'M4 20V9l8-5 8 5v11M9 20v-6h6v6', jobs: 'M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M4 7h16a1 1 0 0 1 1 1v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a1 1 0 0 1 1-1zM3 13h18' };
+const VIEWS = [['home', 'Home'], ['squad', 'Squad'], ['tac', 'Tactics'], ['train', 'Training'], ['trans', 'Transfers'], ['fix', 'Fixtures'], ['stats', 'Stats'], ['league', 'Competitions'], ['club', 'Club'], ['jobs', 'Jobs']];
 function frame(title, sub, body) {
   const t = me(), x = myMatch(), at = VIEWS.some(v => v[0] === ui.v) ? ui.v : ['neg', 'shop', 'bid'].includes(ui.v) ? 'trans' : ui.v === 'card' ? 'fix' : ui.back;
   return `<div class="shell" style="--c1:${t.c[0]};--c2:${t.c[1]}"><nav class="side" aria-label="Main"><div class="club">${badge(t, 40)}<div><b>${esc(t.n)}</b><span class="dim">${DIV[t.div].n}</span></div></div>${VIEWS.map(([k, n]) => `<button data-a="view" data-v="${k}" title="${n}" aria-label="${n}" ${at === k ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[k]}"/></svg><span>${n}</span>${k === 'trans' && S.bids.length ? `<span class="n">${S.bids.length}</span>` : ''}</button>`).join('')}</nav>
@@ -1720,7 +1829,7 @@ function frame(title, sub, body) {
 }
 function render(keep) {
   bid = 0; const y = scrollY, act = document.activeElement && document.activeElement.id, ml = $('.log'), ch = $('.chat');
-  if (!S || ui.start) app.innerHTML = startV(); else if (S.live) app.innerHTML = matchV(); else if (S.done) app.innerHTML = endV(); else app.innerHTML = ({ home: homeV, squad: squadV, tac: tacV, train: trainV, trans: transV, fix: fixV, stats: statsV, league: leagueV, club: clubV, card: cardV, player: playerV, neg: negV, shop: shopV, bid: bidV, team: teamViewV }[ui.v] || homeV)();
+  if (!S || ui.start) app.innerHTML = startV(); else if (S.live) app.innerHTML = matchV(); else if (S.done) app.innerHTML = endV(); else app.innerHTML = ({ home: homeV, squad: squadV, tac: tacV, train: trainV, trans: transV, fix: fixV, stats: statsV, league: leagueV, club: clubV, jobs: jobsV, card: cardV, player: playerV, neg: negV, shop: shopV, bid: bidV, team: teamViewV }[ui.v] || homeV)();
   if (keep) { scrollTo(0, y); if (act && $('#' + act)) $('#' + act).focus({ preventScroll: true }); } else scrollTo(0, 0);
   if ($('.chat')) $('.chat').scrollTop = 1e6; const c = $('.side [aria-current]'); if (c && innerWidth < 641) c.parentElement.scrollLeft = c.offsetLeft - 120;
 }
@@ -2226,6 +2335,33 @@ function leagueV() {
   }
   return frame('Competitions', '', `${tabs('ltab', mainTab, [['tbl', 'League table'], ['t20', 'T20 Cup'], ['nat', 'National Sunday Cup'], ['rec', 'Records & H2H']])}${divTabs('ldiv', d, loaded())}${pan(DIV[d].n, tableH(d) + `<p class="fine">${rules(DIV[d])}</p>`)}${compStatsPanels(d, DIV[d].s, 'ln', 'lmore', 'lall')}<div class="g">${e ? pan('Latest results', resList(S.fx[d][e.r] || []), 's6') : ''}${nx && S.fx[d][nx.r] ? pan('Next: ' + day(nx.d), `<ul class="list">${S.fx[d][nx.r].map(m => `<li>${tm(m.h)} v ${tm(m.a)}</li>`).join('')}</ul>`, 's6') : ''}</div>`);
 }
+
+/* ---------- v15: Manager Jobs Market ---------- */
+function jobsV() {
+  const jobs = ensureJobs();
+  const rep = calcRep();
+  const t = me();
+  const hist = S.mgrHist || [];
+  const prof = pan('Manager profile', `<div class="kv2"><span class="dim">Manager</span><b>${esc(S.mgr)}</b><span class="dim">Current club</span><b>${esc(t.n)} (${DIV[t.div].s})</b><span class="dim">Reputation</span><b>${rep} / 100</b><span class="dim">Seasons completed</span><b>${(S.hist || []).length}</b><span class="dim">Trophies</span><b>${(S.hist || []).filter(h => h.p === 1 || h.c || h.nc).length}</b></div><div style="margin-top:6px">${bar(rep)}</div><p class="fine">Higher reputation unlocks job offers from Premier Division clubs across all three counties.</p>`, 's4');
+  const histRows = hist.length ? `<table><thead><tr><th>Season</th><th>Club</th><th>Division</th><th class="r">Left at</th></tr></thead><tbody>${hist.map(h => `<tr><td class="b">${h.yr}</td><td>${esc(h.club)}</td><td class="dim">${esc(h.div)}</td><td class="r">${esc(h.pos)}</td></tr>`).join('')}</tbody></table>` : '<p class="dim">You have managed one club so far in this save.</p>';
+  const hPan = pan('Career history', histRows, 's8');
+  const vacRows = jobs.map(j => {
+    const c = T(j.id); if (!c) return '';
+    const tb = S.tb && S.tb[c.div] ? table(c.div) : [];
+    const pos = tb.findIndex(r => r.id === c.id) + 1;
+    const sq = squad(c.id);
+    const avgO = sq.length ? Math.round(sum(sq.slice().sort((a, b) => ovr(b) - ovr(a)).slice(0, 11), ovr) / Math.min(11, sq.length)) : 0;
+    const btn = j.status === 'offered'
+      ? `<button class="sm go" data-a="jtake" data-v="${c.id}">Accept offer</button>`
+      : j.status === 'rejected'
+      ? `<span class="tag l">Rejected</span>`
+      : `<button class="sm" data-a="japp" data-v="${c.id}">Apply</button>`;
+    return `<tr><td class="nw">${badge(c, 24)} ${tm(c.id)}</td><td class="dim">${DIV[c.div].s}</td><td class="r">${pos ? nth(pos) : '–'}</td><td class="r">${rt(avgO)}</td><td class="r">${gbp(c.bal)}</td><td class="dim">${esc(j.reason)}</td><td class="r nw">${btn}</td></tr>`;
+  }).join('') || '<tr><td colspan="7" class="dim">No open vacancies right now. Click Refresh to check for new openings.</td></tr>';
+  const vPan = pan(`Open managerial vacancies (${jobs.length})`, `<div class="scroll"><table><thead><tr><th>Club</th><th>Division</th><th class="r">Pos</th><th class="r">Avg XI</th><th class="r">Balance</th><th>Situation</th><th class="r">Action</th></tr></thead><tbody>${vacRows}</tbody></table></div>`, 's12', `<button class="sm" data-a="jref">Refresh vacancies</button>`);
+  return frame('Jobs', 'Manager market & career history across all three counties', `<div class="g">${prof}${hPan}${vPan}</div>`);
+}
+
 function clubV() {
   const t = me(), wb = sum(t.xis, i => P(i) ? cost(P(i)) : 0), tr = DIV[t.div].q, hm = tr.home * (1 + (t.fac.bar - 1) * .28);
   return frame('Club', 'Money and facilities', `<div class="g">${pan('Balance', `<span class="big ${t.bal < 0 ? 'red' : ''}">${gbp(t.bal)}</span>${t.bal < 0 ? '<p class="red b">Overdrawn. No signings or building work until you are back in credit.</p>' : ''}<div class="kv2"><span class="dim">Expenses a match</span><b>${gbp(-wb)}</b><span class="dim">Home match takings, about</span><b>${gbp(hm)}</b><span class="dim">Win bonus</span><b>${gbp(tr.win)}</b><span class="dim">Sponsorship next season</span><b>${gbp(tr.spon)}</b></div>`, 's4')}${pan('Transactions', `<table><tbody>${S.ledger.slice(0, 9).map(l => `<tr><td class="dim nw">${day(l.d)}</td><td>${esc(l.w)}</td><td class="r b ${l.a < 0 ? 'red' : 'grn'}">${gbp(l.a)}</td></tr>`).join('') || '<tr><td class="dim">Nothing yet this season</td></tr>'}</tbody></table>`, 's8')}${Object.entries(FAC).map(([k, [n, d]]) => pan(n, `<div class="pips">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= t.fac[k] ? 'on' : ''}" style="flex:1"></i>`).join('')}</div><p class="dim">Level ${t.fac[k]} of 5. ${d}.</p>${t.fac[k] < 5 ? `<button data-a="upg" data-v="${k}" ${facCost(k) > t.bal ? 'disabled' : ''}>Upgrade, ${gbp(facCost(k))}</button>` : '<b>Top level</b>'}`, 's3')).join('')}${(() => { const d2 = second(); if (!d2) return ''; const tb2 = S.tb[d2.div] ? table(d2.div) : []; const p2 = tb2.findIndex(r => r.id === d2.id) + 1; const stf2 = ensureStaff(); const sq2 = squad(d2.id); const opts = sq2.map(p => `<option value="${p.id}" ${d2.cap === p.id ? 'selected' : ''}>${esc(p.n)}</option>`).join(''); return pan(`2nd XI link (${esc(d2.n)})`, `<div class="kv2"><span class="dim">Division</span><b>${DIV[d2.div].n}</b><span class="dim">Position</span><b>${p2 ? nth(p2) + ' of ' + tb2.length : 'Pre-season'}</b><span class="dim">2nd XI Coach</span><b>Lv ${stf2.xi2}/4</b><span class="dim">Sent down</span><b>${squad(S.me).filter(p => p.sx).length}</b></div>${sq2.length ? `<label for="c2s" style="margin-top:6px">2nd XI Captain<select id="c2s" data-c="cap2">${opts}</select></label>` : ''}<p class="fine">Upgrade the 2nd XI Coach below to boost youngsters sent down to the seconds.</p>`, 's12'); })()}${S.hist.length ? pan('History', `<table><tbody>${S.hist.map(h => `<tr><td class="b">${h.y}</td><td>${DIV[h.d].n}</td><td>${nth(h.p)} of ${h.of}</td><td>${h.c ? 'T20 Cup winners' : ''}</td><td>${h.to !== h.d ? DIV[h.to].t < DIV[h.d].t ? '<span class="tag w">Promoted</span>' : '<span class="tag l">Relegated</span>' : ''}</td></tr>`).join('')}</tbody></table>`, 's12') : ''}</div><div class="g">${(() => {
@@ -2349,6 +2485,9 @@ const A = {
   stmode: v => { ui.stmode = v; render(true); },
   stsort: v => { ui.stsort = v; render(true); },
   hstaff: v => { if (hireStaff(v)) toast(STAFF_INFO[v][0] + ' upgraded!'); else toast('Cannot upgrade right now.'); save(true); render(true); },
+  jref: () => { refreshVacancies(5); toast('Checked latest club vacancies.'); save(); render(true); },
+  japp: v => { const r = applyForJob(v); toast(r.msg); save(true); render(true); },
+  jtake: v => { if (takeJob(v)) { ui.v = 'home'; toast('You have taken charge of ' + me().n + '!'); save(true); render(); } },
   pspon: v => { if (pickSponsor(v)) { toast('Sponsor deal signed!'); save(true); render(true); } },
   ren1: v => { if (renewContract(+v, 1)) { toast('Contract renewed for 1 year.'); save(true); render(true); } },
   ren2: v => { if (renewContract(+v, 2)) { toast('Contract renewed for 2 years.'); save(true); render(true); } },
@@ -2437,7 +2576,7 @@ function deal(o) { const x = respond(o); if (!['yes', 'no', 'counter'].includes(
 const C = {
   mv: (v, d) => { if (v !== '') place(+d.v, v); },
   shd: v => { ui.shop.d = v; ui.shop.s = []; render(true); }, sht: (v, d) => { const L = ui.shop.s, i = L.indexOf(d.v); i < 0 ? L.push(d.v) : L.splice(i, 1); const g = $('#shgo'); g.disabled = !L.length; g.textContent = L.length ? `Offer him to ${L.length} club${L.length > 1 ? 's' : ''}` : 'Tick some clubs first'; },
-  cap: v => { me().cap = +v; } else if (c === 'cap2') { const d2 = second(); if (d2) d2.cap = +e.target.value; save(); render(true); save(); render(true); }, wk: v => { me().wk = +v; save(); render(true); },
+  cap: v => { me().cap = +v; save(); render(true); }, cap2: v => { const d2 = second(); if (d2) d2.cap = +v; save(); render(true); }, wk: v => { me().wk = +v; save(); render(true); },
   foc: (v, d) => { P(d.v).tr = v; save(); }, allf: v => { if (!v) return; squad(S.me).forEach(p => p.tr = v); save(); render(true); },
   nxb: v => { const I = S.live.inn[S.live.cur], i = I.ord.indexOf(+v), x = I.ord.splice(i, 1)[0]; I.ord.splice(I.nx, 0, x); save(); render(true); },
   end: (v, d) => { const I = S.live.inn[S.live.cur]; I.plan[+d.v] = v ? +v : null; if (v && I.plan[0] === I.plan[1]) I.plan[1 - d.v] = null; save(); render(true); }
