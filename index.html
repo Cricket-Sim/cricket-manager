@@ -392,7 +392,6 @@ function letRetire(id) {
   if (caM >= 15 || caR >= 400 || caW >= 25 || ovr(p) >= DIV[S.T[S.me].div].q.m) {
     addToHoF(p, S.T[S.me].n, `Retired aged ${p.a}`);
   }
-  if (typeof maybeBecomeCoach === 'function') maybeBecomeCoach(p, S.T[S.me].n);
   dropXI(p.id);
   delete S.P[p.id];
   return true;
@@ -1010,13 +1009,13 @@ function week() {
     if (p.in > 0) { p.in--; if (me && p.in > 0 && stf.fit >= 3 && rnd() < 0.25) p.in--; if (!p.in && me) news(`${p.n} is fit again.`); }
     else if (me && load === 3 && p.tr !== 'rest' && rnd() < Math.max(0.002, .008 - (stf.fit - 1) * 0.0018)) { p.in = ri(1, 2); news(`${p.n} picks up a knock in nets and misses ${p.in} week${p.in > 1 ? 's' : ''}.`); }
   }
-  fixBids(); aiBids(); aiTransfers(); if (typeof managerWeekTick === 'function') managerWeekTick(); if (windowOpen()) {
+  fixBids(); aiBids(); aiTransfers(); if (windowOpen()) {
     listOthers(.02);
     if (S.ix >= 2) {
       indexSquads();
       const ySet = new Set(S.youthQ || []);
       const fas = Object.values(S.P).filter(p => p.t == null && !p.os && !ySet.has(p.id)).sort((a, b) => ovr(b) - ovr(a));
-      const maxSign = Math.min(6, Math.max(0, fas.length - 12));
+      const maxSign = Math.min(3, Math.max(0, fas.length - 10));
       for (let si = 0; si < maxSign; si++) {
         const fp = fas[si];
         const suitors = Object.values(S.T).filter(t => t.id !== S.me && (SQ[t.id] ? SQ[t.id].length : 0) < 22 && (!fp.homeCo || DIV[t.div].co === fp.homeCo || rnd() < 0.4));
@@ -1433,7 +1432,7 @@ function endSeason() {
   if (S.owe && S.owe.length) { if ((mv[S.me] ? DIV[mv[S.me]].t : 9) < DIV[old].t || (DIV[old].t === 0 && pos[S.me] === 1)) for (const o of S.owe) { money(S.me, -o.a, 'Bonus clause, ' + o.n); S.T[o.t].bal += o.a; } S.owe = []; }
   for (const u of S.due || []) if ((mv[u.t] ? DIV[mv[u.t]].t : 9) < DIV[S.T[u.t].div].t) { money(S.me, u.a, 'Promotion bonus, ' + u.n); news(`${S.T[u.t].n} go up, so you get ${gb(u.a)} for ${u.n}.`); } S.due = [];
   S.hist.unshift({ y: S.yr, d: old, p: pos[S.me], of: fin[old].length, to: mv[S.me] || old, c: S.cup.win === S.me ? 1 : 0, nc: S.ncup && S.ncup.win === S.me ? 1 : 0 });
-  recordHonours(S.rel); if (typeof managerEndSeason === 'function') managerEndSeason(S.rel);
+  recordHonours(S.rel);
   if (S.spon && S.spon.trophy) {
     if (pos[S.me] === 1 || (mv[S.me] && DIV[mv[S.me]].t < DIV[old].t) || S.cup.win === S.me || (S.ncup && S.ncup.win === S.me)) {
       money(S.me, S.spon.trophy, `Sponsor trophy/promotion bonus (${S.spon.name})`);
@@ -1462,7 +1461,7 @@ function nextSeason() {
     const o = ovr(p); if (p.a < 26 && o < p.pot && p.t !== S.me) { const g = rnd() * 2.2; p.b = Math.min(97, p.b + g * (p.r === 'BWL' ? .3 : 1)); p.w = Math.min(97, p.w + g * (p.r === 'BAT' || p.r === 'WK' ? .2 : 1)); }
     if (p.a > 33) { const l = (p.a - 32) * .22 + rnd(); for (const q of ['b', 'w', 'f', 's', 'k']) p[q] = Math.max(5, Math.round((p[q] - l * (q === 'f' || q === 's' ? 1.5 : 1)) * 10) / 10); }
     for (const q of ['b', 'w', 'f', 's', 'k']) p[q] = Math.round(p[q] * 10) / 10;
-    if (p.a > 38 && p.t === S.me && p.kept !== S.yr - 1 && rnd() < (p.a - 37) * .13) { S.retQ = S.retQ || []; if (!S.retQ.includes(p.id)) S.retQ.push(p.id); } else if ((p.a > 38 && p.t !== S.me && rnd() < (p.a - 37) * .13) || (p.t == null && rnd() < .45)) { if (p.a > 38 && p.t && rnd() < 0.25 && typeof maybeBecomeCoach === 'function') maybeBecomeCoach(p, S.T[p.t] ? S.T[p.t].n : ''); delete S.P[k]; }
+    if (p.a > 38 && p.t === S.me && p.kept !== S.yr - 1 && rnd() < (p.a - 37) * .13) { S.retQ = S.retQ || []; if (!S.retQ.includes(p.id)) S.retQ.push(p.id); } else if ((p.a > 38 && p.t !== S.me && rnd() < (p.a - 37) * .13) || (p.t == null && rnd() < .45)) { delete S.P[k]; }
   }
   indexSquads();
   for (const t in S.T) {
@@ -1475,19 +1474,19 @@ function nextSeason() {
       p.pot = clamp(Math.round(p.pot + rnd() * 8), 10, 95);
       join(p, t); SQ[t].push(p);
     }
-    if (!me) { /* other clubs adjust to their new level (v15: lean releases so pool stays manageable) */
+    if (!me) { /* other clubs adjust to their new level */
       const lvl = tr.m + T.off, sq = SQ[t]; sq.sort((a, b) => ovr(b) - ovr(a));
-      for (const p of sq.slice()) if (ovr(p) > lvl + 17 && p.a > 24 && rnd() < .10) { recTx(p, t, null, 'Released', 0); p.homeCo = DIV[T.div].co; p.relYr = S.yr; p.t = null; sq.splice(sq.indexOf(p), 1); }
-      while (sq.length > 21) { const p = sq.pop(); if (p.a >= 34 && ovr(p) < lvl - 6) { delete S.P[p.id]; } else { recTx(p, t, null, 'Released', 0); p.homeCo = DIV[T.div].co; p.relYr = S.yr; p.t = null; } }
-      const av = sum(sq.slice(0, 11), ovr) / Math.min(11, sq.length), need = clamp(Math.round((lvl + 3 - av) / 1.6), 0, 3);
-      for (let i = 0; i < need; i++) { const w = sq.pop(); if (w) { if (w.a >= 32 || rnd() < 0.7) delete S.P[w.id]; else { recTx(w, t, null, 'Released', 0); w.homeCo = DIV[T.div].co; w.relYr = S.yr; w.t = null; } } const p = mkPlayer(lvl + 3, w ? w.r : 'BAT', {}); join(p, t); sq.push(p); }
+      for (const p of sq.slice()) if (ovr(p) > lvl + 17 && rnd() < .5) { recTx(p, t, null, 'Released', 0); p.homeCo = DIV[T.div].co; p.relYr = S.yr; p.t = null; sq.splice(sq.indexOf(p), 1); }
+      while (sq.length > 17) { const p = sq.pop(); recTx(p, t, null, 'Released', 0); p.homeCo = DIV[T.div].co; p.relYr = S.yr; p.t = null; }
+      const av = sum(sq.slice(0, 11), ovr) / Math.min(11, sq.length), need = clamp(Math.round((lvl + 3 - av) / 1.6), 0, 5);
+      for (let i = 0; i < need; i++) { const w = sq.pop(); if (w) w.t = null; const p = mkPlayer(lvl + 3, w ? w.r : 'BAT', {}); join(p, t); sq.push(p); }
       const cnt = r => sq.filter(p => p.r === r).length; if (!cnt('WK')) { const p = mkPlayer(lvl, 'WK'); join(p, t); sq.push(p); } while (sq.filter(p => p.r === 'BWL' || p.r === 'AR').length < 6) { const p = mkPlayer(lvl, 'BWL'); join(p, t); sq.push(p); } while (sq.length < 14) { const p = mkPlayer(lvl, pick(['BAT', 'BAT', 'AR'])); join(p, t); sq.push(p); }
     }
   }
   SQ = null;
   // Keep free agents available during pre-season so you get first chance to sign them alongside your youth intake.
   // AI clubs will start snapping up the remaining free agents once the season is under way.
-  topUpFree(25);
+  topUpFree(40);
   S.frPlayed = []; buildSponsorOffers(); buildRenewQ(); startSeason(); S.ledger.unshift({ d: S.cal[0].d, a: DIV[S.T[S.me].div].q.spon, w: 'Season sponsorship' });
   if (xiProblems(S.me).length) autoXI(S.me); if (joiners.length) news(`Up from the juniors: ${joiners.join(', ')}.`); news(`Fixtures are out for ${S.yr}. You are in ${DIV[S.T[S.me].div].n}.`);
 }
@@ -1619,217 +1618,7 @@ function friendlyOpponents() {
   return near.slice(0, 6);
 }
 
-
-/* ---------- v15: Named Coaching Staff, Profiles, Rankings & Ex-Pros ---------- */
-const COACH_QUALS = ['', 'Foundation I', 'Level 2', 'Level 3 Performance', 'Level 4 Specialist'];
-const COACH_ROLES = ['bat', 'bwl', 'fit', 'sct', 'xi2'];
-function mkCoach(role, qual, opts = {}) {
-  S.ncid = (S.ncid || 1);
-  const id = S.ncid++;
-  const q = clamp(qual || ri(1, 4), 1, 4);
-  const name = opts.name || (pick(FN) + ' ' + pick(LN));
-  const age = opts.age || ri(34, 62);
-  const base = 7 + q * 2.6;
-  const at = () => clamp(Math.round(base + gauss() * 1.8), 4, 20);
-  const coach = at(), man = at(), tac = at(), pot = at(), reh = at();
-  const rep = clamp(Math.round((coach + man + tac + pot + reh) / 5 * 5), 20, 99);
-  const wage = Math.round((12 + q * 16 + rep * 0.35) / 5) * 5;
-  const signFee = Math.round((q * 220 + rep * 4) / 10) * 10;
-  return {
-    id, name, age, role: role || pick(COACH_ROLES), qual: q,
-    coach, man, tac, pot, reh, rep, wage, fee: signFee,
-    club: opts.club ?? null,
-    exPro: !!opts.exPro,
-    prevClub: opts.prevClub || (opts.exPro ? 'County / Prem circuit' : 'Club circuit'),
-    bio: opts.bio || (opts.exPro ? `Former player turned ${STAFF_INFO[role || 'bat'][0].toLowerCase()}.` : `Qualified ${COACH_QUALS[q]} coach.`)
-  };
-}
-function ensureCoaches() {
-  if (!S.coaches) S.coaches = [];
-  if (!S.staffIds) S.staffIds = {};
-  const stf = ensureStaff();
-  // Seed initial free-agent coach market including ex-pros
-  if (S.coaches.length < 20) {
-    for (let i = S.coaches.length; i < 24; i++) {
-      const r = COACH_ROLES[i % COACH_ROLES.length];
-      const q = i < 4 ? 4 : i < 10 ? 3 : i < 18 ? 2 : 1;
-      S.coaches.push(mkCoach(r, q, { exPro: i % 3 === 0 }));
-    }
-  }
-  // Ensure every active slot at the player's club has a named coach synced with S.staff[r]
-  for (const r of COACH_ROLES) {
-    let cur = S.coaches.find(c => c.id === S.staffIds[r] && c.club === S.me && c.role === r);
-    if (!cur) {
-      cur = mkCoach(r, stf[r] || 1, { club: S.me, exPro: rnd() < 0.35, prevClub: S.T[S.me] ? S.T[S.me].n : 'Local club' });
-      S.coaches.push(cur);
-      S.staffIds[r] = cur.id;
-    }
-    stf[r] = cur.qual;
-  }
-  return S.coaches;
-}
-function maybeBecomeCoach(p, clubName) {
-  if (!p) return null;
-  ensureCoaches();
-  const role = p.r === 'BWL' ? 'bwl' : p.r === 'BAT' || p.r === 'WK' ? 'bat' : (rnd() < 0.5 ? 'xi2' : 'sct');
-  const q = clamp(Math.round(ovr(p) / 22), 1, 4);
-  const c = mkCoach(role, q, {
-    name: p.n,
-    age: p.a,
-    exPro: true,
-    prevClub: clubName || 'Club legend',
-    bio: `Retired ${p.r} from ${clubName || 'the pyramid'} moving into coaching with a ${COACH_QUALS[q]} badge.`
-  });
-  S.coaches.unshift(c);
-  if (p.t === S.me || clubName === (S.T[S.me] && S.T[S.me].n)) {
-    news(`${p.n} completes his ${COACH_QUALS[q]} badge and joins the coaching staff market!`);
-  }
-  return c;
-}
-function signCoach(cid) {
-  ensureCoaches();
-  const c = S.coaches.find(x => x.id === +cid);
-  if (!c) return { ok: 0, msg: 'Coach not found.' };
-  if (c.club === S.me) return { ok: 0, msg: `${c.name} is already on your staff.` };
-  if (S.T[S.me].bal < c.fee) return { ok: 0, msg: `Not enough funds — signing fee is ${gb(c.fee)}.` };
-  money(S.me, -c.fee, `Signed ${c.name} (${STAFF_INFO[c.role][0]})`);
-  // Release old coach in this slot
-  const oldId = S.staffIds[c.role];
-  const old = S.coaches.find(x => x.id === oldId);
-  if (old) { old.club = null; old.prevClub = S.T[S.me].n; }
-  c.club = S.me;
-  S.staffIds[c.role] = c.id;
-  ensureStaff()[c.role] = c.qual;
-  news(`Club appoints ${c.name} (${COACH_QUALS[c.qual]}) as ${STAFF_INFO[c.role][0]} for ${gb(c.fee)}.`);
-  return { ok: 1, msg: `Signed ${c.name} as ${STAFF_INFO[c.role][0]}!` };
-}
-function releaseCoach(role) {
-  ensureCoaches();
-  const cur = S.coaches.find(x => x.id === S.staffIds[role]);
-  if (!cur) return { ok: 0, msg: 'No coach in that role.' };
-  cur.club = null;
-  cur.prevClub = S.T[S.me].n;
-  const rep = mkCoach(role, 1, { club: S.me, bio: 'Volunteer stop-gap coach.' });
-  S.coaches.push(rep);
-  S.staffIds[role] = rep.id;
-  ensureStaff()[role] = 1;
-  news(`${cur.name} departs as ${STAFF_INFO[role][0]}.`);
-  return { ok: 1, msg: `${cur.name} released.` };
-}
-
-/* ---------- v15: Job Centre, Manager Career, Sacking & Headhunting ---------- */
-function ensureManager() {
-  if (!S.mgrHist) S.mgrHist = [];
-  if (S.mgrRep == null) S.mgrRep = 50;
-  if (S.lowConfWks == null) S.lowConfWks = 0;
-  if (!S.jobOffers) S.jobOffers = [];
-  if (!S.vacancies) S.vacancies = [];
-  if (!S.mgrCur) {
-    S.mgrCur = { tid: S.me, club: S.T[S.me].n, div: S.T[S.me].div, from: S.yr, w: 0, l: 0, t: 0, titles: 0, cups: 0 };
-  }
-  if (!S.vacancies.length) refreshVacancies();
-  return { hist: S.mgrHist, rep: S.mgrRep, offers: S.jobOffers, vacs: S.vacancies, cur: S.mgrCur, sacked: !!S.sacked };
-}
-function refreshVacancies() {
-  const others = Object.values(S.T).filter(t => t.id !== S.me);
-  const picks = shuffle(others).slice(0, 8);
-  S.vacancies = picks.map(t => {
-    const tb = S.tb[t.div] ? table(t.div) : [];
-    const pos = tb.findIndex(r => r.id === t.id) + 1;
-    const minRep = clamp(Math.round(78 - DIV[t.div].t * 14), 20, 80);
-    return {
-      tid: t.id, club: t.n, div: t.div, pos, of: tb.length || 10,
-      bal: t.bal, minRep,
-      why: pos && pos >= (tb.length || 10) - 2 ? 'Manager under pressure' : pick(['Vacant role', 'DoC stepped down', 'Club seeking new direction', 'Contract expiring'])
-    };
-  });
-}
-function managerWeekTick() {
-  ensureManager();
-  const cm = ensureComm(), cst = commStatus();
-  // Board sacking check
-  if (!S.sacked && S.ix >= 4) {
-    if (cm.conf < 24) {
-      S.lowConfWks++;
-      if (S.lowConfWks === 2) news('Committee warning: results must improve soon or your position will be reviewed.');
-      if (S.lowConfWks >= 4) {
-        S.sacked = true;
-        news(`SACKED! The ${S.T[S.me].n} committee have relieved you of your duties after a poor run.`);
-        S.mgrRep = clamp(S.mgrRep - 12, 15, 99);
-        // Generate immediate rescue offers from similar/lower-tier clubs
-        const rescues = shuffle(Object.values(S.T).filter(t => t.id !== S.me && DIV[t.div].t >= DIV[S.T[S.me].div].t)).slice(0, 3);
-        S.jobOffers = rescues.map(t => ({ tid: t.id, club: t.n, div: t.div, why: 'Offering you an immediate return to management' }));
-        refreshVacancies();
-      }
-    } else {
-      S.lowConfWks = Math.max(0, S.lowConfWks - 1);
-    }
-  }
-  // Headhunting check if doing well
-  if (!S.sacked && S.ix >= 5 && cst.onTrack && cm.conf >= 78 && rnd() < 0.14 && S.jobOffers.length < 3) {
-    const myTier = DIV[S.T[S.me].div].t;
-    const suitors = Object.values(S.T).filter(t => t.id !== S.me && DIV[t.div].t <= myTier && !S.jobOffers.some(o => o.tid === t.id));
-    if (suitors.length) {
-      const target = pick(suitors);
-      S.jobOffers.unshift({ tid: target.id, club: target.n, div: target.div, why: `Impressed by your work at ${S.T[S.me].n}` });
-      news(`APPROACH: ${target.n} (${DIV[target.div].s}) have approached you about becoming their Director of Cricket!`);
-    }
-  }
-  if (S.ix % 4 === 0) refreshVacancies();
-}
-function managerEndSeason(rel) {
-  ensureManager();
-  const c = S.mgrCur;
-  const tb = S.tb[rel.mydiv] ? table(rel.mydiv) : [];
-  const row = tb.find(r => r.id === S.me);
-  if (row) { c.w += row.w; c.l += row.l; c.t += row.t; }
-  const wonL = rel.mypos === 1 ? 1 : 0;
-  const wonC = (rel.cup === S.me ? 1 : 0) + (rel.ncup === S.me ? 1 : 0);
-  c.titles += wonL;
-  c.cups += wonC;
-  S.mgrRep = clamp(S.mgrRep + (wonL ? 10 : 0) + (wonC ? 8 : 0) + (rel.to !== rel.mydiv ? (DIV[rel.to].t < DIV[rel.mydiv].t ? 8 : -7) : 0), 15, 99);
-  refreshVacancies();
-}
-function applyForJob(tid) {
-  ensureManager();
-  const v = S.vacancies.find(x => x.tid === tid) || S.jobOffers.find(x => x.tid === tid);
-  const t = S.T[tid];
-  if (!t) return { ok: 0, msg: 'Club not found.' };
-  const minRep = v && v.minRep ? v.minRep : clamp(Math.round(78 - DIV[t.div].t * 14), 20, 80);
-  const isOffer = S.jobOffers.some(o => o.tid === tid);
-  if (!isOffer && S.mgrRep + ri(-6, 8) < minRep) {
-    return { ok: 0, msg: `${t.n} turned down your application (Reputation ${S.mgrRep} vs ~${minRep} expected).` };
-  }
-  return { ok: 1, msg: `${t.n} are delighted to offer you the job!`, offer: tid };
-}
-function takeJob(tid) {
-  ensureManager();
-  const t = S.T[tid];
-  if (!t) return false;
-  // Close out previous stint
-  const old = S.mgrCur;
-  S.mgrHist.unshift({
-    club: old.club, div: old.div, from: old.from, to: S.yr,
-    w: old.w, l: old.l, t: old.t, titles: old.titles, cups: old.cups,
-    end: S.sacked ? 'Sacked' : 'Moved on'
-  });
-  S.me = tid;
-  S.sacked = false;
-  S.lowConfWks = 0;
-  S.jobOffers = [];
-  S.mgrCur = { tid, club: t.n, div: t.div, from: S.yr, w: 0, l: 0, t: 0, titles: 0, cups: 0 };
-  S.comm = null;
-  S.staffIds = {};
-  ensureCoaches();
-  ensureComm();
-  buildSponsorOffers();
-  S.renewQ = [];
-  refreshVacancies();
-  news(`${S.mgr} is appointed Director of Cricket at ${t.n} (${DIV[t.div].n}).`);
-  return true;
-}
-
-if (typeof module !== 'undefined') module.exports = { newGame, get S() { return S; }, set S(v) { S = v; }, setSeed, DIVS, DIV, TIER, ALL, CO, PTS, loaded, widen, PLAY, TEAMS0, table, finishDay, nextSeason, NCUPR, myMatch, newMatch, decide, playOver, startInn, applyMatch, squad, ovr, value, fee, leaders, compLeaders, matchesNow, simMatch, autoXI, openTalks, respond, interest, willing, offerOut, haggle, dealOut, recall, second, placeP, promoteFrom2nd, rivalsOf, isRival, relOf, addRumour, recs, keepVeteran, letRetire, buildYouthIntake, assignYouth, ensureHonours, recordHonours, addToHoF, buildSponsorOffers, pickSponsor, buildRenewQ, renewContract, expireContract, playFriendly, friendlyOpponents, COACH_QUALS, COACH_ROLES, mkCoach, ensureCoaches, maybeBecomeCoach, signCoach, releaseCoach, ensureManager, refreshVacancies, managerWeekTick, managerEndSeason, applyForJob, takeJob, ensureContract, contractLabel, homeCountyOf, isCrossCounty, setKit, STAFF_INFO, ensureStaff, staffCost, hireStaff, ensureComm, commStatus, commMeeting, bidById, outCost, kindsOf, outCheck, chance, PLAN0, asking, buyCheck, upgrade, facCost, xiProblems, avg };
+if (typeof module !== 'undefined') module.exports = { newGame, get S() { return S; }, set S(v) { S = v; }, setSeed, DIVS, DIV, TIER, ALL, CO, PTS, loaded, widen, PLAY, TEAMS0, table, finishDay, nextSeason, NCUPR, myMatch, newMatch, decide, playOver, startInn, applyMatch, squad, ovr, value, fee, leaders, compLeaders, matchesNow, simMatch, autoXI, openTalks, respond, interest, willing, offerOut, haggle, dealOut, recall, second, placeP, promoteFrom2nd, rivalsOf, isRival, relOf, addRumour, recs, keepVeteran, letRetire, buildYouthIntake, assignYouth, ensureHonours, recordHonours, addToHoF, buildSponsorOffers, pickSponsor, buildRenewQ, renewContract, expireContract, playFriendly, friendlyOpponents, ensureContract, contractLabel, homeCountyOf, isCrossCounty, setKit, STAFF_INFO, ensureStaff, staffCost, hireStaff, ensureComm, commStatus, commMeeting, bidById, outCost, kindsOf, outCheck, chance, PLAN0, asking, buyCheck, upgrade, facCost, xiProblems, avg };
 
 </script>
 <script>
@@ -1880,8 +1669,6 @@ function opened() {
   if (!S.sponOffers && typeof buildSponsorOffers === 'function') buildSponsorOffers();
   if (!S.frPlayed) S.frPlayed = [];
   if (!S.renewQ) S.renewQ = [];
-  if (typeof ensureCoaches === 'function') ensureCoaches();
-  if (typeof ensureManager === 'function') ensureManager();
   // Backfill cumulative stats for older saves
   for (const k in S.P) {
     const p = S.P[k];
@@ -1924,8 +1711,8 @@ const seg = (a, id, v, L, dis = () => false) => `<div class="seg" role="group">$
 const last5 = tid => { const o = []; for (let i = S.ix; i >= 0 && o.length < 5; i--) { const e = S.cal[i]; if (!e || e.k !== 'L') continue; const m = (S.fx[T(tid).div][e.r] || []).find(m => (m.h === tid || m.a === tid) && m.res); if (m) o.push(m.res.win === tid ? 'W' : m.res.win ? 'L' : m.res.u === 't' ? 'T' : 'N'); } return o.reverse().map(x => `<span class="tag ${x === 'W' ? 'w' : x === 'L' ? 'l' : ''}">${x}</span>`).join(' ') || '<span class="dim">No games yet</span>'; };
 
 /* ---------- shell ---------- */
-const IC = { home: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z', squad: 'M9 11a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7zM3 20c0-4 2.500-6 6-6s6 2 6 6M16 4.500a3.500 3.500 0 0 1 0 6M18 14.500c2 .8 3 2.700 3 5.500', tac: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM10.500 8h3v8h-3zM7 7h.01M17 7h.01M6.500 14h.01M17.500 14h.01', train: 'M4 20l9-9M12 6l6 6 2-2c1-1 1-2 0-3l-3-3c-1-1-2-1-3 0zM6 5a1.500 1.500 0 1 0 0 .1', trans: 'M4 8h14l-4-4M20 16H6l4 4', fix: 'M5 5h14v15H5zM5 10h14M9 3v4M15 3v4', league: 'M7 4h10v5a5 5 0 0 1-10 0zM7 6H4c0 3 1 4 3 4M17 6h3c0 3-1 4-3 4M12 14v4M8 20h8', stats: 'M4 20V10M10 20V4M16 20v-7M22 20H2', club: 'M4 20V9l8-5 8 5v11M9 20v-6h6v6', jobs: 'M4 7h16v12H4zM9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M4 12h16' };
-const VIEWS = [['home', 'Home'], ['squad', 'Squad'], ['tac', 'Tactics'], ['train', 'Training'], ['trans', 'Transfers'], ['fix', 'Fixtures'], ['stats', 'Stats'], ['league', 'Competitions'], ['club', 'Club'], ['jobs', 'Job Centre']];
+const IC = { home: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z', squad: 'M9 11a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7zM3 20c0-4 2.500-6 6-6s6 2 6 6M16 4.500a3.500 3.500 0 0 1 0 6M18 14.500c2 .8 3 2.700 3 5.500', tac: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM10.500 8h3v8h-3zM7 7h.01M17 7h.01M6.500 14h.01M17.500 14h.01', train: 'M4 20l9-9M12 6l6 6 2-2c1-1 1-2 0-3l-3-3c-1-1-2-1-3 0zM6 5a1.500 1.500 0 1 0 0 .1', trans: 'M4 8h14l-4-4M20 16H6l4 4', fix: 'M5 5h14v15H5zM5 10h14M9 3v4M15 3v4', league: 'M7 4h10v5a5 5 0 0 1-10 0zM7 6H4c0 3 1 4 3 4M17 6h3c0 3-1 4-3 4M12 14v4M8 20h8', stats: 'M4 20V10M10 20V4M16 20v-7M22 20H2', club: 'M4 20V9l8-5 8 5v11M9 20v-6h6v6' };
+const VIEWS = [['home', 'Home'], ['squad', 'Squad'], ['tac', 'Tactics'], ['train', 'Training'], ['trans', 'Transfers'], ['fix', 'Fixtures'], ['stats', 'Stats'], ['league', 'Competitions'], ['club', 'Club']];
 function frame(title, sub, body) {
   const t = me(), x = myMatch(), at = VIEWS.some(v => v[0] === ui.v) ? ui.v : ['neg', 'shop', 'bid'].includes(ui.v) ? 'trans' : ui.v === 'card' ? 'fix' : ui.back;
   return `<div class="shell" style="--c1:${t.c[0]};--c2:${t.c[1]}"><nav class="side" aria-label="Main"><div class="club">${badge(t, 40)}<div><b>${esc(t.n)}</b><span class="dim">${DIV[t.div].n}</span></div></div>${VIEWS.map(([k, n]) => `<button data-a="view" data-v="${k}" title="${n}" aria-label="${n}" ${at === k ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[k]}"/></svg><span>${n}</span>${k === 'trans' && S.bids.length ? `<span class="n">${S.bids.length}</span>` : ''}</button>`).join('')}</nav>
@@ -1933,7 +1720,7 @@ function frame(title, sub, body) {
 }
 function render(keep) {
   bid = 0; const y = scrollY, act = document.activeElement && document.activeElement.id, ml = $('.log'), ch = $('.chat');
-  if (!S || ui.start) app.innerHTML = startV(); else if (S.live) app.innerHTML = matchV(); else if (S.done) app.innerHTML = endV(); else app.innerHTML = ({ home: homeV, squad: squadV, tac: tacV, train: trainV, trans: transV, fix: fixV, stats: statsV, league: leagueV, club: clubV, jobs: jobsV, card: cardV, player: playerV, neg: negV, shop: shopV, bid: bidV, team: teamViewV }[ui.v] || homeV)();
+  if (!S || ui.start) app.innerHTML = startV(); else if (S.live) app.innerHTML = matchV(); else if (S.done) app.innerHTML = endV(); else app.innerHTML = ({ home: homeV, squad: squadV, tac: tacV, train: trainV, trans: transV, fix: fixV, stats: statsV, league: leagueV, club: clubV, card: cardV, player: playerV, neg: negV, shop: shopV, bid: bidV, team: teamViewV }[ui.v] || homeV)();
   if (keep) { scrollTo(0, y); if (act && $('#' + act)) $('#' + act).focus({ preventScroll: true }); } else scrollTo(0, 0);
   if ($('.chat')) $('.chat').scrollTop = 1e6; const c = $('.side [aria-current]'); if (c && innerWidth < 641) c.parentElement.scrollLeft = c.offsetLeft - 120;
 }
@@ -2012,11 +1799,6 @@ function homeV() {
   const opps = friendlyOpponents();
   const doneHtml = fr.length ? `<ul class="list">${fr.map((f, i) => `<li><b>${esc(T(f.a) ? T(f.a).n : 'Opp')}</b> (${f.ov} ov): ${f.s[0]}/${f.s[1]} v ${f.s[3]}/${f.s[4]} — <span class="${f.res.win === S.me ? 'grn' : 'dim'}">${esc(resText(f.res))}</span></li>`).join('')}</ul>` : '';
   return pan(`Pre-season friendlies (${fr.length}/3 played)`, `<p class="dim">Play up to 3 optional warmups to test new signings and build fitness. League points are unaffected.</p>${doneHtml}${fr.length < 3 ? `<div class="row" style="flex-wrap:wrap">${opps.slice(0, 4).map(o => `<button class="sm" data-a="frnd" data-v="${o.id}">vs ${esc(o.n)} (40 ov)</button>`).join('')}</div>` : '<p class="dim" style="font-size:13px">Pre-season warmup schedule complete.</p>'}`);
-})()}${(() => {
-  const m = ensureManager();
-  if (m.sacked) return pan('You have been sacked!', `<p class="red">The ${esc(me().n)} committee have relieved you of your duties. Visit the <b>Job Centre</b> to take charge of a new club.</p><button class="go sm" data-a="view" data-v="jobs">Open Job Centre</button>`);
-  if (m.offers && m.offers.length) return pan(`Job approach (${m.offers.length})`, `<p>Other clubs have been impressed by your work:</p>${m.offers.map(o => `<div class="row" style="border-top:1px solid var(--line);padding-top:6px"><div class="sp"><b>${esc(o.club)}</b> (${DIV[o.div].s}) — <span class="dim">${esc(o.why)}</span></div><button class="go sm" data-a="tjob" data-v="${o.tid}">Accept job</button><button class="sm" data-a="djob" data-v="${o.tid}">Decline</button></div>`).join('')}`);
-  return '';
 })()}${retBanner}${(() => {
   const yList = (S.youthQ || []).map(id => P(id)).filter(Boolean);
   const d2 = second();
@@ -2444,55 +2226,6 @@ function leagueV() {
   }
   return frame('Competitions', '', `${tabs('ltab', mainTab, [['tbl', 'League table'], ['t20', 'T20 Cup'], ['nat', 'National Sunday Cup'], ['rec', 'Records & H2H']])}${divTabs('ldiv', d, loaded())}${pan(DIV[d].n, tableH(d) + `<p class="fine">${rules(DIV[d])}</p>`)}${compStatsPanels(d, DIV[d].s, 'ln', 'lmore', 'lall')}<div class="g">${e ? pan('Latest results', resList(S.fx[d][e.r] || []), 's6') : ''}${nx && S.fx[d][nx.r] ? pan('Next: ' + day(nx.d), `<ul class="list">${S.fx[d][nx.r].map(m => `<li>${tm(m.h)} v ${tm(m.a)}</li>`).join('')}</ul>`, 's6') : ''}</div>`);
 }
-function coachesPanelH() {
-  const list = ensureCoaches();
-  const mine = COACH_ROLES.map(r => list.find(c => c.id === S.staffIds[r])).filter(Boolean);
-  const fRole = ui.cfrole || '';
-  const market = list.filter(c => c.club !== S.me && (!fRole || c.role === fRole)).sort((a, b) => b.rep - a.rep).slice(0, 20);
-  const myRows = mine.map(c => `<tr>
-    <td><b>${esc(c.name)}</b>${c.exPro ? ' <span class="tag in">Ex-Pro</span>' : ''}<br><span class="dim" style="font-size:12px">${esc(c.bio)}</span></td>
-    <td>${STAFF_INFO[c.role][0]}</td>
-    <td><span class="tag">${COACH_QUALS[c.qual]}</span></td>
-    <td class="r">${rt(c.rep, 60)}</td>
-    <td class="r">${c.coach}</td><td class="r">${c.man}</td><td class="r">${c.tac}</td><td class="r">${c.pot}</td><td class="r">${c.reh}</td>
-    <td class="r"><button class="sm" data-a="relc" data-v="${c.role}">Release</button></td>
-  </tr>`).join('');
-  const mRows = market.map(c => `<tr>
-    <td><b>${esc(c.name)}</b>${c.exPro ? ' <span class="tag in">Ex-Pro</span>' : ''}<br><span class="dim" style="font-size:12px">${esc(c.prevClub || 'Free')}</span></td>
-    <td>${STAFF_INFO[c.role][0]}</td>
-    <td><span class="tag">${COACH_QUALS[c.qual]}</span></td>
-    <td class="r b">${rt(c.rep, 60)}</td>
-    <td class="r">${c.coach}</td><td class="r">${c.man}</td><td class="r">${c.tac}</td><td class="r">${c.pot}</td><td class="r">${c.reh}</td>
-    <td class="r nw">${gbp(c.fee)}</td>
-    <td class="r"><button class="sm go" data-a="signc" data-v="${c.id}" ${c.fee > me().bal ? 'disabled' : ''}>Sign</button></td>
-  </tr>`).join('') || '<tr><td colspan="11" class="dim">No coaches match that filter.</td></tr>';
-  const rTabs = tabs('cfrole', fRole, [['', 'All roles'], ['bat', 'Batting'], ['bwl', 'Bowling'], ['fit', 'Fitness'], ['sct', 'Scout'], ['xi2', '2nd XI']]);
-  return pan('Your named coaching staff', `<div class="scroll"><table><thead><tr><th>Coach</th><th>Role</th><th>Badge</th><th class="r">Rank</th><th class="r">Coach</th><th class="r">Man</th><th class="r">Tac</th><th class="r">Pot</th><th class="r">Reh</th><th></th></tr></thead><tbody>${myRows}</tbody></table></div>`, 's12') +
-    pan('Coaching staff market & rankings', `${rTabs}<div class="scroll"><table><thead><tr><th>Coach</th><th>Role</th><th>Badge</th><th class="r">Rank</th><th class="r">Coach</th><th class="r">Man</th><th class="r">Tac</th><th class="r">Pot</th><th class="r">Reh</th><th class="r">Fee</th><th></th></tr></thead><tbody>${mRows}</tbody></table></div>`, 's12');
-}
-
-function jobsV() {
-  const m = ensureManager();
-  const c = m.cur, cm = ensureComm(), cst = commStatus();
-  const totalW = c.w + sum(m.hist, h => h.w), totalL = c.l + sum(m.hist, h => h.l), totalT = c.t + sum(m.hist, h => h.t);
-  const totG = totalW + totalL + totalT;
-  const winPct = totG ? Math.round(totalW / totG * 100) : 0;
-  const totTitles = c.titles + sum(m.hist, h => h.titles);
-  const totCups = c.cups + sum(m.hist, h => h.cups);
-  const histRows = [
-    `<tr class="me"><td><b>${esc(c.club)}</b> (Current)</td><td>${DIV[c.div].s}</td><td>${c.from}–Present</td><td class="r">${c.w}-${c.l}-${c.t}</td><td class="r">${c.titles}</td><td class="r">${c.cups}</td><td>${m.sacked ? '<span class="tag l">Sacked</span>' : esc(cst.label)}</td></tr>`,
-    ...m.hist.map(h => `<tr><td>${esc(h.club)}</td><td>${DIV[h.div].s}</td><td>${h.from}–${h.to}</td><td class="r">${h.w}-${h.l}-${h.t}</td><td class="r">${h.titles}</td><td class="r">${h.cups}</td><td class="dim">${esc(h.end)}</td></tr>`)
-  ].join('');
-  const offerHtml = m.offers.length ? pan('Direct approaches & offers', m.offers.map(o => `<div class="row" style="border-top:1px solid var(--line);padding-top:8px"><div class="sp"><b>${esc(o.club)}</b> (${DIV[o.div].n})<br><span class="dim" style="font-size:13px">${esc(o.why)}</span></div><button class="go sm" data-a="tjob" data-v="${o.tid}">Accept job</button><button class="sm" data-a="djob" data-v="${o.tid}">Decline</button></div>`).join(''), 's12') : '';
-  const vacRows = m.vacs.map(v => `<tr><td><b>${esc(v.club)}</b></td><td>${DIV[v.div].n}</td><td class="r">${v.pos ? nth(v.pos) + '/' + v.of : '–'}</td><td class="r">${gbp(v.bal)}</td><td class="r">${v.minRep}</td><td class="dim">${esc(v.why)}</td><td class="r"><button class="sm go" data-a="ajob" data-v="${v.tid}">Apply</button></td></tr>`).join('');
-  return frame('Job Centre & Career', `Director of Cricket: ${esc(S.mgr)}`, `<div class="g">
-    ${pan('Manager profile', `<div class="stats"><div class="stat"><b>${m.rep}</b><span class="dim">Reputation</span></div><div class="stat"><b>${winPct}%</b><span class="dim">Win rate</span></div><div class="stat"><b>${totTitles}</b><span class="dim">League titles</span></div><div class="stat"><b>${totCups}</b><span class="dim">Cups won</span></div><div class="stat"><b class="${cm.conf < 35 ? 'red' : 'grn'}">${cm.conf}%</b><span class="dim">Board confidence</span></div></div>`, 's12')}
-    ${offerHtml}
-    ${pan('Job market & vacancies', `<p class="dim">Apply to manage another club across the three counties. Your reputation (${m.rep}) determines whether boards accept your application.</p><div class="scroll"><table><thead><tr><th>Club</th><th>Division</th><th class="r">Pos</th><th class="r">Budget</th><th class="r">Est. Rep</th><th>Status</th><th></th></tr></thead><tbody>${vacRows}</tbody></table></div><div><button class="sm" data-a="rvac">Refresh listings</button></div>`, 's12')}
-    ${pan('Career history & trophy cabinet', `<div class="scroll"><table><thead><tr><th>Club</th><th>Division</th><th>Tenure</th><th class="r">W-L-T</th><th class="r">Titles</th><th class="r">Cups</th><th>Status</th></tr></thead><tbody>${histRows}</tbody></table></div>`, 's12')}
-  </div>`);
-}
-
 function clubV() {
   const t = me(), wb = sum(t.xis, i => P(i) ? cost(P(i)) : 0), tr = DIV[t.div].q, hm = tr.home * (1 + (t.fac.bar - 1) * .28);
   return frame('Club', 'Money and facilities', `<div class="g">${pan('Balance', `<span class="big ${t.bal < 0 ? 'red' : ''}">${gbp(t.bal)}</span>${t.bal < 0 ? '<p class="red b">Overdrawn. No signings or building work until you are back in credit.</p>' : ''}<div class="kv2"><span class="dim">Expenses a match</span><b>${gbp(-wb)}</b><span class="dim">Home match takings, about</span><b>${gbp(hm)}</b><span class="dim">Win bonus</span><b>${gbp(tr.win)}</b><span class="dim">Sponsorship next season</span><b>${gbp(tr.spon)}</b></div>`, 's4')}${pan('Transactions', `<table><tbody>${S.ledger.slice(0, 9).map(l => `<tr><td class="dim nw">${day(l.d)}</td><td>${esc(l.w)}</td><td class="r b ${l.a < 0 ? 'red' : 'grn'}">${gbp(l.a)}</td></tr>`).join('') || '<tr><td class="dim">Nothing yet this season</td></tr>'}</tbody></table>`, 's8')}${Object.entries(FAC).map(([k, [n, d]]) => pan(n, `<div class="pips">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= t.fac[k] ? 'on' : ''}" style="flex:1"></i>`).join('')}</div><p class="dim">Level ${t.fac[k]} of 5. ${d}.</p>${t.fac[k] < 5 ? `<button data-a="upg" data-v="${k}" ${facCost(k) > t.bal ? 'disabled' : ''}>Upgrade, ${gbp(facCost(k))}</button>` : '<b>Top level</b>'}`, 's3')).join('')}${(() => { const d2 = second(); if (!d2) return ''; const tb2 = S.tb[d2.div] ? table(d2.div) : []; const p2 = tb2.findIndex(r => r.id === d2.id) + 1; const stf2 = ensureStaff(); const sq2 = squad(d2.id); const opts = sq2.map(p => `<option value="${p.id}" ${d2.cap === p.id ? 'selected' : ''}>${esc(p.n)}</option>`).join(''); return pan(`2nd XI link (${esc(d2.n)})`, `<div class="kv2"><span class="dim">Division</span><b>${DIV[d2.div].n}</b><span class="dim">Position</span><b>${p2 ? nth(p2) + ' of ' + tb2.length : 'Pre-season'}</b><span class="dim">2nd XI Coach</span><b>Lv ${stf2.xi2}/4</b><span class="dim">Sent down</span><b>${squad(S.me).filter(p => p.sx).length}</b></div>${sq2.length ? `<label for="c2s" style="margin-top:6px">2nd XI Captain<select id="c2s" data-c="cap2">${opts}</select></label>` : ''}<p class="fine">Upgrade the 2nd XI Coach below to boost youngsters sent down to the seconds.</p>`, 's12'); })()}${S.hist.length ? pan('History', `<table><tbody>${S.hist.map(h => `<tr><td class="b">${h.y}</td><td>${DIV[h.d].n}</td><td>${nth(h.p)} of ${h.of}</td><td>${h.c ? 'T20 Cup winners' : ''}</td><td>${h.to !== h.d ? DIV[h.to].t < DIV[h.d].t ? '<span class="tag w">Promoted</span>' : '<span class="tag l">Relegated</span>' : ''}</td></tr>`).join('')}</tbody></table>`, 's12') : ''}</div><div class="g">${(() => {
@@ -2501,7 +2234,7 @@ function clubV() {
   const staffHtml = Object.entries(STAFF_INFO).map(([k, [n, d]]) => `<div class="row" style="border-top:1px solid var(--line);padding-top:8px"><div class="sp"><b>${n}</b> <span class="tag">Lv ${stf[k]}/4</span><br><span class="dim" style="font-size:13px">${d}</span></div>${stf[k] < 4 ? `<button class="sm" data-a="hstaff" data-v="${k}" ${staffCost(k) > t.bal ? 'disabled' : ''}>Upgrade ${gbp(staffCost(k))}</button>` : '<span class="tag w">Max</span>'}</div>`).join('');
   const commHtml = `<div class="kv2"><span class="dim">League target</span><b>${esc(cm.targetTxt)}</b><span class="dim">Cup target</span><b>${esc(cm.cupTxt)}</b><span class="dim">Current standing</span><b>${cst.pos ? nth(cst.pos) : 'Pre-season'}</b><span class="dim">Status</span><b class="${cst.onTrack ? 'grn' : 'red'}">${esc(cst.label)}</b></div><div style="margin-top:6px"><span class="dim" style="font-size:13px">Committee confidence: <b>${cm.conf}%</b></span>${bar(cm.conf)}</div><div class="row"><button class="go sm" data-a="cmeet">Hold committee meeting</button></div>`;
   return pan('Coaching staff', staffHtml, 's6') + pan('Committee & board', commHtml, 's6');
-})()}</div><div class="g">${pan('Kit colours', `<div class="row" style="align-items:end">${badge(t, 48)}<label for="kc1" style="width:110px">Primary<input id="kc1" type="color" value="${t.c[0]}" style="height:40px;padding:2px"></label><label for="kc2" style="width:110px">Trim<input id="kc2" type="color" value="${t.c[1]}" style="height:40px;padding:2px"></label><button data-a="savekit">Save kit</button></div>`, 's6')}${pan('Save backup', `<p class="dim">Download a backup of your career or load one from another device.</p><div class="row"><button data-a="export">Export save (.json)</button><label class="sm" style="display:inline-flex;align-items:center;cursor:pointer;border:1px solid var(--line);background:var(--pan2);border-radius:6px;padding:8px 14px;color:var(--ink)">Import save<input id="impfile" type="file" accept=".json" style="display:none"></label></div>`, 's6')}</div><div class="row"><button data-a="restart">Start a new game</button><span class="dim">${ui.saved ? esc(ui.saved) + '. The game saves itself after every move.' : ''}</span></div><div class="g">${coachesPanelH()}</div>`);
+})()}</div><div class="g">${pan('Kit colours', `<div class="row" style="align-items:end">${badge(t, 48)}<label for="kc1" style="width:110px">Primary<input id="kc1" type="color" value="${t.c[0]}" style="height:40px;padding:2px"></label><label for="kc2" style="width:110px">Trim<input id="kc2" type="color" value="${t.c[1]}" style="height:40px;padding:2px"></label><button data-a="savekit">Save kit</button></div>`, 's6')}${pan('Save backup', `<p class="dim">Download a backup of your career or load one from another device.</p><div class="row"><button data-a="export">Export save (.json)</button><label class="sm" style="display:inline-flex;align-items:center;cursor:pointer;border:1px solid var(--line);background:var(--pan2);border-radius:6px;padding:8px 14px;color:var(--ink)">Import save<input id="impfile" type="file" accept=".json" style="display:none"></label></div>`, 's6')}</div><div class="row"><button data-a="restart">Start a new game</button><span class="dim">${ui.saved ? esc(ui.saved) + '. The game saves itself after every move.' : ''}</span></div>`);
 }
 
 /* ---------- match ---------- */
@@ -2621,13 +2354,6 @@ const A = {
   ren2: v => { if (renewContract(+v, 2)) { toast('Contract renewed for 2 years.'); save(true); render(true); } },
   expc: v => { if (expireContract(+v)) { toast('Player released on expiry.'); save(true); render(true); } },
   frnd: v => { const f = playFriendly(v, 40); if (f) { toast(`Friendly played vs ${T(v).n}: ${resText(f.res)}`); save(true); render(true); } else toast('Friendly unavailable.'); },
-  cfrole: v => { ui.cfrole = v; render(true); },
-  signc: v => { const r = signCoach(+v); toast(r.msg); if (r.ok) { save(true); render(true); } },
-  relc: v => { const r = releaseCoach(v); toast(r.msg); if (r.ok) { save(true); render(true); } },
-  rvac: () => { refreshVacancies(); toast('Vacancies updated.'); render(true); },
-  ajob: v => { const r = applyForJob(v); toast(r.msg); if (r.ok) { S.jobOffers.unshift({ tid: v, club: T(v).n, div: T(v).div, why: 'Accepted your application' }); save(true); render(true); } },
-  tjob: v => { if (takeJob(v)) { toast(`Welcome to ${T(v).n}!`); ui.v = 'home'; save(true); render(); } },
-  djob: v => { S.jobOffers = (S.jobOffers || []).filter(o => o.tid !== v); save(true); render(true); },
   cmeet: () => {
     const c = ensureComm(), cst = commStatus();
     modal(`<div class="col"><h2>Committee meeting</h2><p class="dim">Target: <b>${esc(c.targetTxt)}</b> · Confidence: <b>${c.conf}%</b> (${esc(cst.label)})</p><p>Choose a topic to raise with the committee:</p><div class="col" style="gap:8px"><button data-a="cask" data-v="budget">Request extra transfer budget</button><button data-a="cask" data-v="fac">Request facility / ground grant</button><button data-a="cask" data-v="youth">Pitch a youth pathway focus (+morale)</button><button data-a="cask" data-v="expect">Review season expectations</button></div><div><button data-a="close">Close</button></div></div>`);
